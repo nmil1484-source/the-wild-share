@@ -9,6 +9,7 @@ from datetime import datetime
 
 from werkzeug.security import generate_password_hash
 
+from src import photos
 from src.models.equipment import BlockedDay
 from src.models.identity_verification import IdentityVerification
 from src.models.saved_item import SavedItem
@@ -29,6 +30,7 @@ def close_listing(equipment):
     equipment.is_available = False
     equipment.description = ''
     equipment.pickup_address = equipment.location = equipment.capacity_spec = None
+    photos.forget(equipment.owner_id, equipment.photos)
     equipment.image_url = equipment.image_urls = None
     BlockedDay.query.filter_by(equipment_id=equipment.id).delete()
     SavedItem.query.filter_by(equipment_id=equipment.id).delete()
@@ -44,6 +46,7 @@ def close_account(user):
     user.email = f'deleted-{user.id}@deleted.invalid'
     user.password_hash = generate_password_hash(secrets.token_hex(32))
     user.first_name, user.last_name = 'Deleted', 'User'
+    photos.forget(user.id, [user.profile_image_url])
     user.phone = user.bio = user.profile_image_url = None
     user.address = user.city = user.state = user.zip_code = None
     user.is_identity_verified = False

@@ -5,7 +5,7 @@ from flask import Blueprint, current_app, request, jsonify
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
-from src import agreements
+from src import agreements, photos
 from src.models.user import db, User
 from src.closing import account_is_busy, close_account
 from src.utils.email_notifications import send_password_reset_email
@@ -117,6 +117,7 @@ def update_profile():
     if 'user_type' in data:
         user.user_type = data['user_type']
     if 'profile_image_url' in data:
+        photos.forget(user.id, [user.profile_image_url], keep=[data['profile_image_url']])
         user.profile_image_url = data['profile_image_url']
     if 'bio' in data:
         user.bio = data['bio']

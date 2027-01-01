@@ -3,7 +3,7 @@ import re
 
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from src import agreements
+from src import agreements, photos
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.review import Review
@@ -339,6 +339,8 @@ def update_equipment(equipment_id):
     if location_problem(data):
         return jsonify({'error': location_problem(data)}), 400
     
+    photos_before = equipment.photos
+    
     # Update allowed fields
     if 'name' in data:
         equipment.name = data['name']
@@ -371,6 +373,7 @@ def update_equipment(equipment_id):
     if 'is_available' in data:
         equipment.is_available = data['is_available']
     
+    photos.forget(user_id, photos_before, keep=equipment.photos)
     db.session.commit()
     
     return jsonify({
