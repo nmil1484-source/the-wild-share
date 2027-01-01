@@ -5,13 +5,13 @@ import { Rating } from './Stars'
 import { categoryName } from '../lib/categories'
 import { listingPath } from '../lib/navigation'
 
-/** One listing in a grid. The whole card opens its page. */
-export default function EquipmentCard({ item, onOpen }) {
+/** One listing in a grid. The whole card opens its page, with `dates` already chosen if given. */
+export default function EquipmentCard({ item, dates, onOpen }) {
   const open = (e) => {
     // Let people open listings in a new tab
     if (e.metaKey || e.ctrlKey || e.shiftKey) return
     e.preventDefault()
-    onOpen(item.id)
+    onOpen(item.id, dates)
   }
 
   return (
@@ -32,7 +32,7 @@ export default function EquipmentCard({ item, onOpen }) {
       <CardHeader>
         <div className="flex justify-between gap-2">
           <CardTitle className="text-lg leading-tight">
-            <a href={listingPath(item.id)} onClick={open} className="after:absolute after:inset-0">{item.name}</a>
+            <a href={listingPath(item.id, dates)} onClick={open} className="after:absolute after:inset-0">{item.name}</a>
           </CardTitle>
           <Rating value={item.average_rating} />
         </div>

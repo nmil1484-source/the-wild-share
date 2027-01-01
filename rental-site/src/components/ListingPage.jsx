@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { format, parseISO } from 'date-fns'
+import { format, isValid, parseISO } from 'date-fns'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Calendar } from '@/components/ui/calendar.jsx'
@@ -11,6 +11,7 @@ import { Rating, Stars } from './Stars'
 import { bookingsAPI, equipmentAPI, reviewsAPI } from '../lib/api'
 import { CANCELLATION_RULES, errorText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
+import { listingPath } from '../lib/navigation'
 
 const iso = (day) => format(day, 'yyyy-MM-dd')
 const nice = (day) => format(day, 'MMM d, yyyy')
@@ -32,8 +33,15 @@ function useEstimate(itemId, from, to) {
   return result
 }
 
+/** Dates carried over from a search */
+function datesFromAddress() {
+  const params = new URLSearchParams(window.location.search)
+  const [from, to] = [params.get('start'), params.get('end')].map((day) => parseISO(day || ''))
+  return isValid(from) && isValid(to) && from < to ? { from, to } : undefined
+}
+
 function BookingBox({ item, blockedDates, signedIn, onRequest, onMessage }) {
-  const [range, setRange] = useState()
+  const [range, setRange] = useState(datesFromAddress)
   const { estimate, error } = useEstimate(item.id, range?.from, range?.to)
   const ready = range?.from && range?.to && iso(range.from) !== iso(range.to)
 
@@ -49,6 +57,7 @@ function BookingBox({ item, blockedDates, signedIn, onRequest, onMessage }) {
           <Calendar
             mode="range"
             min={1}
+            defaultMonth={range?.from}
             selected={range}
             onSelect={setRange}
             excludeDisabled
@@ -209,7 +218,7 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
   }, [item])
 
   const share = async () => {
-    const link = window.location.href
+    const link = window.location.origin + listingPath(item.id)
     try {
       if (navigator.share) {
         await navigator.share({ title: item.name, url: link })

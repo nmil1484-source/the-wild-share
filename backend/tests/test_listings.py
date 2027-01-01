@@ -90,3 +90,43 @@ def test_rejected_listing_and_banned_owner_are_hidden(app, client, signup, listi
     assert shown()
     update_user(app, owner.id, is_banned=True)
     assert not shown()
+
+
+def test_search(app, client, listing):
+    owner, _ = listing
+    import os
+    tag = os.urandom(4).hex()
+    
+    def post(name, price, location, **more):
+        r = client.post('/api/equipment', headers=owner.headers, json={
+            'name': name, 'description': f'{tag} 100% dry', 'category': 'water', 'daily_price': price, 'location': location, **more})
+        return r.get_json()['equipment']['id']
+    
+    reno = post('Red Kayak', 40, 'Reno, NV')
+    vegas = post('Blue Kayak', 60, 'Las Vegas, Nevada')
+    chicago = post('Paddle Board', 20, 'Chicago, IL')
+    
+    def find(**filters):
+        r = client.get('/api/equipment', query_string={'search': tag, **filters})
+        assert r.status_code == 200
+        return [e['id'] for e in r.get_json()['equipment']]
+    
+    assert find() == [chicago, vegas, reno]
+    assert find(search=f'kayak {tag} RED') == [reno]
+    assert find(search=f'{tag} 100%') == [chicago, vegas, reno] and find(search=f'{tag} 1_0') == []
+    for place in ('NV', 'nevada'):
+        assert find(location=place) == [vegas, reno]
+    for place in ('Reno', 'reno nv', 'Reno, Nevada'):
+        assert find(location=place) == [reno]
+    assert find(location='CA') == []
+    assert find(location='chicago') == [chicago]
+    assert find(min_price=30, max_price=50) == [reno]
+    assert find(sort_by='price_asc') == [chicago, reno, vegas]
+    assert find(limit=2) == [chicago, vegas] and find(limit=2, offset=2) == [reno]
+    
+    dates = {'start_date': '2099-05-01', 'end_date': '2099-05-03'}
+    block(client, owner, reno, '2099-05-03', '2099-05-04')
+    assert find(**dates) == [chicago, vegas]
+    assert client.get('/api/equipment?start_date=2099-05-01').status_code == 400
+    update_user(app, owner.id, stripe_onboarding_complete=False)
+    assert find(**dates) == [] and len(find()) == 3

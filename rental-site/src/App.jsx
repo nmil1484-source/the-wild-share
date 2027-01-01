@@ -4,16 +4,17 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Badge } from '@/components/ui/badge.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.jsx'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
-import { Mountain, Zap, Wifi, Sun, Waves, Tent, ChevronRight, ChevronLeft, Calendar, Shield, Clock, User, LogOut, Plus, Edit, Trash2, Settings, Upload, AlertTriangle, Bike, Backpack, Droplet, FileText, Download, Mail, Send, Star, Menu, X } from 'lucide-react'
+import { Mountain, Zap, ChevronRight, Calendar, Shield, Clock, User, LogOut, Plus, Edit, Trash2, Settings, Upload, AlertTriangle, FileText, Download, Mail, Send, Star, Menu, X } from 'lucide-react'
 import './App.css'
 import { authAPI, equipmentAPI, bookingsAPI, identityAPI, messagesAPI, reviewsAPI } from './lib/api'
 import BookingRequestDialog from './components/BookingRequestDialog'
 import OwnerBookings from './components/OwnerBookings'
 import Messages from './components/Messages'
 import OwnerPayouts from './components/OwnerPayouts'
+import BrowsePage from './components/BrowsePage'
+import HomeSearch from './components/HomeSearch'
 import EquipmentCard from './components/EquipmentCard'
 import ListingPage from './components/ListingPage'
 import ReportDialog from './components/ReportDialog'
@@ -43,9 +44,8 @@ function savedUser() {
 }
 
 function App() {
-  const [selectedCategory, setSelectedCategory] = useState('all')
   const [user, setUser] = useState(savedUser)
-  const [equipment, setEquipment] = useState([])
+  const [featured, setFeatured] = useState([]) // listings on the home page
   const [myEquipment, setMyEquipment] = useState([])
   const [myBookings, setMyBookings] = useState([])
   const [showAuthDialog, setShowAuthDialog] = useState(false)
@@ -53,12 +53,10 @@ function App() {
   const [resetToken, setResetToken] = useState('')
   const [resetEmail, setResetEmail] = useState('')
   const [loading, setLoading] = useState(false)
-  const { currentView, listingId, setCurrentView, openListing } = useNavigation()
+  const { currentView, listingId, visit, setCurrentView, openListing, openSearch } = useNavigation()
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [editingEquipment, setEditingEquipment] = useState(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [locationFilter, setLocationFilter] = useState('all')
 
   // Auth form state
   const [authForm, setAuthForm] = useState({
@@ -155,7 +153,7 @@ function App() {
     if (token) {
       loadUser()
     }
-    loadEquipment()
+    loadFeatured()
     
     // Check for password reset token in URL
     const urlParams = new URLSearchParams(window.location.search)
@@ -168,11 +166,6 @@ function App() {
       window.history.replaceState({}, document.title, window.location.pathname)
     }
   }, [])
-
-  // Load equipment when category changes
-  useEffect(() => {
-    loadEquipment()
-  }, [selectedCategory])
 
   // Update profile form when user changes
   useEffect(() => {
@@ -229,15 +222,12 @@ function App() {
     }
   }
 
-  const loadEquipment = async () => {
+  const loadFeatured = async () => {
     try {
-      const response = await equipmentAPI.getAll(selectedCategory)
-      // API returns {equipment: [...], total_count: N}
-      const equipmentData = response.data.equipment || response.data
-      setEquipment(Array.isArray(equipmentData) ? equipmentData : [])
+      const { data } = await equipmentAPI.search({ sort_by: 'featured', limit: 6 })
+      setFeatured(data.equipment)
     } catch (error) {
       console.error('Failed to load equipment:', error)
-      setEquipment([])
     }
   }
 
@@ -353,7 +343,7 @@ function App() {
         setUser(response.data.user)
         setShowAuthDialog(false)
         setAuthForm({ email: '', password: '', first_name: '', last_name: '', phone: '', user_type: 'both' })
-        loadEquipment()
+        loadFeatured()
         if (response.data.user.user_type === 'owner' || response.data.user.user_type === 'both') {
           loadMyEquipment()
         }
@@ -386,7 +376,6 @@ function App() {
     setUser(null)
     setMyEquipment([])
     setMyBookings([])
-    setEquipment([])  // Clear equipment list
     // Clear all form state to prevent data leakage
     setEquipmentForm({ name: '', description: '', category: 'bikes', daily_price: '', weekly_price: '', monthly_price: '', capacity_spec: '', image_url: '', location: '' })
     setEquipmentImages([])
@@ -394,8 +383,6 @@ function App() {
     setProfileForm({ first_name: '', last_name: '', phone: '', email: '', bio: '', address: '', city: '', state: '', zip_code: '', profile_image_url: '' })
     setAuthForm({ email: '', password: '', first_name: '', last_name: '', phone: '', user_type: 'both' })
     setCurrentView('browse')
-    // Reload all equipment after logout
-    setTimeout(() => loadEquipment(), 100)
   }
 
   const handleImageSelect = (e) => {
@@ -491,7 +478,7 @@ function App() {
       setImagePreviewUrls([])
       
       loadMyEquipment()
-      loadEquipment()
+      loadFeatured()
       alert('Equipment created successfully!')
     } catch (error) {
       alert(error.response?.data?.error || error.message || 'Failed to create equipment')
@@ -562,7 +549,7 @@ function App() {
       setEquipmentImages([])
       setImagePreviewUrls([])
       loadMyEquipment()
-      loadEquipment()
+      loadFeatured()
       alert('Equipment updated successfully!')
     } catch (error) {
       alert(error.response?.data?.error || error.message || 'Failed to update equipment')
@@ -577,7 +564,7 @@ function App() {
     try {
       await equipmentAPI.delete(id)
       loadMyEquipment()
-      loadEquipment()
+      loadFeatured()
     } catch (error) {
       alert(error.response?.data?.error || 'Failed to delete equipment')
     }
@@ -676,7 +663,7 @@ function App() {
         alert(`🎉 Boost activated successfully! Your equipment will be featured until ${new Date(data.expires_at).toLocaleDateString()}`)
         setCurrentView('equipment')
         loadMyEquipment()
-        loadEquipment()
+        loadFeatured()
       } else {
         alert(data.error || 'Failed to activate boost')
       }
@@ -740,37 +727,13 @@ function App() {
       setCurrentView('browse')
       setShowDeleteConfirm(false)
       alert('Account deleted successfully')
-      loadEquipment()
+      loadFeatured()
     } catch (error) {
       alert(error.response?.data?.error || 'Failed to delete account')
     } finally {
       setLoading(false)
     }
   }
-
-  // Get unique locations from equipment
-  const uniqueLocations = [...new Set((Array.isArray(equipment) ? equipment : []).map(item => item.location).filter(Boolean))]
-
-  // Filter equipment by category, search, and location
-  const filteredEquipment = (Array.isArray(equipment) ? equipment : [])
-    .filter(item => {
-      // Category filter
-      if (selectedCategory !== 'all' && item.category !== selectedCategory) return false
-      
-      // Search filter
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase()
-        const matchesName = item.name?.toLowerCase().includes(query)
-        const matchesDescription = item.description?.toLowerCase().includes(query)
-        const matchesLocation = item.location?.toLowerCase().includes(query)
-        if (!matchesName && !matchesDescription && !matchesLocation) return false
-      }
-      
-      // Location filter
-      if (locationFilter !== 'all' && item.location !== locationFilter) return false
-      
-      return true
-    })
 
   // If admin view, show admin dashboard only
   if (currentView === 'admin' && user && user.is_admin) {
@@ -971,9 +934,7 @@ function App() {
               Rent premium outdoor equipment or list your own gear for others to rent. 
               From bikes and camping gear to water sports equipment.
             </p>
-            <Button size="lg" className="bg-white text-emerald-600 hover:bg-emerald-50 shadow-lg" onClick={() => setCurrentView('browse')}>
-              Browse Equipment <ChevronRight className="ml-2 h-5 w-5" />
-            </Button>
+            <HomeSearch onSearch={openSearch} />
           </div>
         )}
       </header>
@@ -1039,7 +1000,7 @@ function App() {
             </div>
 
             {/* Featured Equipment Section */}
-            {equipment && equipment.length > 0 && (
+            {featured.length > 0 && (
               <div className="mb-16">
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-3xl font-bold">Available Equipment</h2>
@@ -1053,7 +1014,7 @@ function App() {
                   </Button>
                 </div>
                 <div className="grid md:grid-cols-3 gap-6">
-                  {[...equipment].sort((a, b) => b.is_homepage_featured - a.is_homepage_featured).slice(0, 6).map((item) => (
+                  {featured.map((item) => (
                     <EquipmentCard key={item.id} item={item} onOpen={openListing} />
                   ))}
                 </div>
@@ -1081,84 +1042,7 @@ function App() {
           </div>
         )}
 
-        {currentView === 'browse' && (
-          <>
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold mb-6">Browse Equipment</h2>
-              
-              {/* Search and Filters */}
-              <div className="grid md:grid-cols-3 gap-4 mb-6">
-                <div className="md:col-span-1">
-                  <Label htmlFor="search">Search</Label>
-                  <Input
-                    id="search"
-                    type="text"
-                    placeholder="Search by name, description, or location..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="category-filter">Category</Label>
-                  <select
-                    id="category-filter"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                    value={selectedCategory}
-                    onChange={(e) => setSelectedCategory(e.target.value)}
-                  >
-                    <option value="all">All Categories</option>
-                    {categories.filter(c => c.id !== 'all').map((category) => (
-                      <option key={category.id} value={category.id}>{category.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="location-filter">Location</Label>
-                  <select
-                    id="location-filter"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                    value={locationFilter}
-                    onChange={(e) => setLocationFilter(e.target.value)}
-                  >
-                    <option value="all">All Locations</option>
-                    {uniqueLocations.map((location) => (
-                      <option key={location} value={location}>{location}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Results count */}
-              <p className="text-sm text-muted-foreground mb-4">
-                Showing {filteredEquipment.length} {filteredEquipment.length === 1 ? 'item' : 'items'}
-              </p>
-            </div>
-
-            {/* Equipment Grid */}
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredEquipment.map((item) => (
-                <EquipmentCard key={item.id} item={item} onOpen={openListing} />
-              ))}
-            </div>
-
-            {filteredEquipment.length === 0 && (
-              <div className="text-center py-12">
-                <p className="text-muted-foreground">No equipment found matching your filters.</p>
-                <Button 
-                  variant="outline" 
-                  className="mt-4"
-                  onClick={() => {
-                    setSearchQuery('')
-                    setSelectedCategory('all')
-                    setLocationFilter('all')
-                  }}
-                >
-                  Clear Filters
-                </Button>
-              </div>
-            )}
-          </>
-        )}
+        {currentView === 'browse' && <BrowsePage key={visit} onOpen={openListing} />}
 
         {currentView === 'equipment' && user && (
           <div className="max-w-4xl mx-auto">
@@ -2569,10 +2453,9 @@ function App() {
             <div>
               <h4 className="font-semibold mb-4">Equipment</h4>
               <ul className="space-y-2 text-slate-400">
-                <li>Power Solutions</li>
-                <li>Connectivity</li>
-                <li>Recreation Gear</li>
-                <li>Camping Equipment</li>
+                {categories.filter((category) => category.id !== 'all').map((category) => (
+                  <li key={category.id}><button onClick={() => openSearch({ category: category.id })} className="hover:text-white transition-colors">{category.name}</button></li>
+                ))}
               </ul>
             </div>
             <div>
