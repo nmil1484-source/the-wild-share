@@ -19,11 +19,12 @@ from sqlalchemy import and_
 from src.models.user import db, User
 from src.models.equipment import BlockedDay, Equipment
 from src.models.booking import Booking
+from src import agreements
 from src import rental_payments as money
 from src.pricing import MAX_RENTAL_DAYS, rental_price
 from src.routes.verification import can_rent_equipment, record_completed_rental
 from src.site_time import today
-from src.utils.email_notifications import send_booking_email
+from src.utils.email_notifications import send_booking_email, send_signed_agreements
 
 bookings_bp = Blueprint('bookings', __name__)
 
@@ -206,6 +207,8 @@ def send_request_if_held(booking, intent):
     """Pass the request to the owner once Stripe says the card is held. The caller commits and emails."""
     if booking.status != 'unpaid' or intent is None or intent.status != 'requires_capture':
         return False
+    if agreements.missing(booking, booking.renter_id):
+        return False
     if booking.start_date < today() or not is_open(booking.equipment_id, booking.start_date, booking.end_date):
         money.release_hold(booking)
         booking.status = 'cancelled'
@@ -227,6 +230,9 @@ def booking_payment(booking_id):
     booking = db.session.get(Booking, booking_id, with_for_update=True)
     if not booking or booking.renter_id != int(get_jwt_identity()):
         return jsonify({'error': 'Booking not found'}), 404
+    
+    if booking.status == 'unpaid' and agreements.missing(booking, booking.renter_id):
+        return jsonify({'error': 'Please accept the rental agreements first.'}), 400
     
     try:
         intent = money.start_hold(booking) if booking.status == 'unpaid' else None
@@ -289,6 +295,8 @@ def accept_booking(booking):
     db.session.get(Equipment, booking.equipment_id, with_for_update=True, populate_existing=True)
     if booking.start_date < today():
         raise money.PaymentProblem('The pickup date has passed, so this request can no longer be accepted.')
+    if agreements.missing(booking, booking.equipment.owner_id):
+        raise money.PaymentProblem('Please accept the rental agreement first.')
     if is_booked(booking.equipment_id, booking.start_date, booking.end_date):
         raise money.PaymentProblem('You already accepted another booking for these dates')
     money.charge_hold(booking)
@@ -348,6 +356,8 @@ def update_booking_status(booking_id):
         send_booking_email(booking, 'cancelled_by_owner' if is_owner else 'cancelled_by_renter')
     elif new_status in ('confirmed', 'declined'):
         send_booking_email(booking, new_status)
+    if new_status == 'confirmed':
+        send_signed_agreements(booking)
     
     return jsonify({
         'message': 'Booking updated',

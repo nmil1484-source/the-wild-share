@@ -3,6 +3,9 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { bookingsAPI } from '../lib/api'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog.jsx'
+import { useAgreements } from '../lib/agreements'
+import { BookingAgreements, SignedAgreementsDialog } from './Agreement'
 import ReportDialog from './ReportDialog'
 import { BOOKING_STATUS, contactLine, errorText, money } from '../lib/bookings'
 
@@ -40,9 +43,13 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [damaged, setDamaged] = useState(null)
+  const [accepting, setAccepting] = useState(null)
+  const [signed, setSigned] = useState(null)
+  const hasAgreements = Boolean(useAgreements().rental)
 
   const update = async (booking, action) => {
     if (action.confirm && !confirm(action.confirm)) return
+    setAccepting(null)
     setBusy(true)
     setError(null)
     try {
@@ -78,11 +85,13 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
           </CardContent>
           <CardFooter className="flex gap-2 flex-wrap">
             {(ACTIONS[booking.status] || []).map((action) => (
-              <Button key={action.status} size="sm" variant={action.variant} disabled={busy} onClick={() => update(booking, action)}>
+              <Button key={action.status} size="sm" variant={action.variant} disabled={busy} 
+                onClick={() => (hasAgreements && action.status === 'confirmed' ? setAccepting(booking) : update(booking, action))}>
                 {action.label}
               </Button>
             ))}
             <Button size="sm" variant="outline" onClick={() => onMessage(booking.equipment, booking.renter)}>Message Renter</Button>
+            {hasAgreements && booking.status !== 'pending' && <Button size="sm" variant="outline" onClick={() => setSigned(booking)}>Agreements</Button>}
             {canReportDamage(booking) && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setDamaged(booking)}>Report Damage</Button>
             )}
@@ -109,6 +118,21 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
           </section>
         )
       })}
+      {signed && <SignedAgreementsDialog booking={signed} onClose={() => setSigned(null)} />}
+      {accepting && (
+        <Dialog open onOpenChange={(open) => { if (!open) setAccepting(null) }}>
+          <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Accept this request</DialogTitle>
+              <DialogDescription>{accepting.equipment?.name}, {accepting.start_date} to {accepting.end_date}</DialogDescription>
+            </DialogHeader>
+            <BookingAgreements booking={accepting} onClose={() => setAccepting(null)}>
+              <p className="text-sm">The renter pays {money(accepting.total_cost)}, and you receive {money(accepting.owner_payout)}.</p>
+              <Button onClick={() => update(accepting, ACTIONS.pending[0])}>Accept and Charge the Renter</Button>
+            </BookingAgreements>
+          </DialogContent>
+        </Dialog>
+      )}
       {damaged && (
         <ReportDialog kind="damage" booking={damaged} onClose={() => setDamaged(null)} onSent={() => { setDamaged(null); onChange() }} />
       )}

@@ -25,6 +25,7 @@ function readPath() {
   const [view, id] = window.location.pathname.split('/').filter(Boolean)
   if (view === 'listings' && /^\d+$/.test(id)) return { view: 'listing', id: Number(id) }
   if (view === 'people' && /^\d+$/.test(id)) return { view: 'person', id: Number(id) }
+  if (view === 'sign' && id) return { view: 'sign', id }
   return { view: VIEWS.includes(view) ? view : 'home', id: null }
 }
 

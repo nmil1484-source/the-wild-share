@@ -82,6 +82,7 @@ def clock(monkeypatch):
 def rental(app, clock, client, signup, monkeypatch):
     """$80 for two days from March 1, with a $50 deposit"""
     from src.routes import bookings
+    from src.models.agreement import Agreement
     from src.models.booking import Booking
     from src.models.user import db
     with app.app_context():
@@ -89,6 +90,7 @@ def rental(app, clock, client, signup, monkeypatch):
         for booking in Booking.query:
             for review in booking.review:
                 db.session.delete(review)
+            Agreement.query.filter_by(booking_id=booking.id).delete()
             db.session.delete(booking)
         db.session.commit()
     emails = []
