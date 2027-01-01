@@ -4,6 +4,8 @@ from html import escape
 import boto3
 from botocore.exceptions import ClientError
 
+from src.models.agreement import Agreement
+
 # Initialize AWS SES client
 ses_client = boto3.client(
     'ses',
@@ -212,3 +214,27 @@ def send_notice(to_email, subject, message):
     </html>
     """
     return send_email(to_email, subject, html_body, f'{message}\n\n{PLATFORM_URL}\nSupport: {SUPPORT_EMAIL}')
+
+
+def send_signed_agreements(booking):
+    """Send the renter and the owner a copy of what was accepted. A failed email never fails the request."""
+    try:
+        signed = Agreement.query.filter_by(booking_id=booking.id).order_by(Agreement.id).all()
+        if not signed:
+            return
+        text = '\n\n----------\n\n'.join(
+            f'{one.text}\n\nAccepted by {one.signer_name} on {one.created_at:%Y-%m-%d %H:%M} UTC' for one in signed)
+        html_body = f"""
+        <html>
+            <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+                <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                    <p>Keep this copy of what was accepted for your rental.</p>
+                    <div style="white-space: pre-wrap;">{escape(text)}</div>
+                </div>
+            </body>
+        </html>
+        """
+        for person in (booking.renter, booking.equipment.owner):
+            send_email(person.email, f'Your rental agreements: {booking.equipment.name}', html_body, text)
+    except Exception as e:
+        print(f'Error sending agreements: {e}')
