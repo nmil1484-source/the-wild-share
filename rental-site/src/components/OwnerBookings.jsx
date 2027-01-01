@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.jsx'
@@ -28,17 +28,18 @@ const payoutNote = (booking) => {
   return booking.paid && booking.owner_payout > 0 ? ` (on ${booking.payout_date})` : ''
 }
 
-export default function OwnerBookings({ onMessage }) {
-  const [bookings, setBookings] = useState([])
+// Group title -> the statuses in it
+const GROUPS = [
+  ['Needs your answer', ['pending']],
+  ['Out now', ['active']],
+  ['Coming up', ['confirmed']],
+  ['Past', ['completed', 'declined', 'cancelled', 'expired']],
+]
+
+export default function OwnerBookings({ bookings, onChange, onMessage }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [damaged, setDamaged] = useState(null)
-
-  const load = () => bookingsAPI.getOwnerBookings()
-    .then(({ data }) => setBookings(data.filter((booking) => booking.status !== 'unpaid')))
-    .catch(() => setError('We could not load your booking requests. Please refresh the page.'))
-
-  useEffect(() => { load() }, [])
 
   const update = async (booking, action) => {
     if (action.confirm && !confirm(action.confirm)) return
@@ -49,20 +50,11 @@ export default function OwnerBookings({ onMessage }) {
     } catch (err) {
       setError(errorText(err, 'We could not update the booking. Please try again.'))
     }
-    await load()
+    await onChange()
     setBusy(false)
   }
 
-  if (bookings.length === 0 && !error) return null
-
-  return (
-    <div className="space-y-4 mb-8">
-      <h3 className="text-xl font-semibold">Booking Requests</h3>
-      <p className="text-sm text-muted-foreground">
-        Accepting a request charges the renter's card. We pay you the day after pickup. Requests expire after 6 days.
-      </p>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {bookings.map((booking) => (
+  const card = (booking) => (
         <Card key={booking.id}>
           <CardHeader>
             <div className="flex justify-between items-start gap-4">
@@ -96,9 +88,29 @@ export default function OwnerBookings({ onMessage }) {
             )}
           </CardFooter>
         </Card>
-      ))}
+  )
+
+  if (bookings.length === 0) {
+    return <p className="text-center text-muted-foreground py-8">No requests yet. They show up here, and we email you about each one.</p>
+  }
+
+  return (
+    <div className="space-y-8">
+      <p className="text-sm text-muted-foreground">
+        Accepting a request charges the renter's card. We pay you the day after pickup. Requests expire after 6 days.
+      </p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {GROUPS.map(([title, statuses]) => {
+        const group = bookings.filter((booking) => statuses.includes(booking.status))
+        return group.length > 0 && (
+          <section key={title} className="space-y-4">
+            <h3 className="text-xl font-semibold">{title}</h3>
+            {group.map(card)}
+          </section>
+        )
+      })}
       {damaged && (
-        <ReportDialog kind="damage" booking={damaged} onClose={() => setDamaged(null)} onSent={() => { setDamaged(null); load() }} />
+        <ReportDialog kind="damage" booking={damaged} onClose={() => setDamaged(null)} onSent={() => { setDamaged(null); onChange() }} />
       )}
     </div>
   )
