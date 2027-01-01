@@ -82,7 +82,7 @@ const topics = (fee) => [
       'Press "Sign In", then "Forgot password?". We email you a link that works for 15 minutes. Check your spam folder if you don\'t see it.',
     ]],
     ['How do I close my account?', [
-      'Open your profile and press "Delete My Account". Finish or cancel open bookings first. We remove your personal details and listings. Payment records stay, and so do your reviews and messages, without your name on them.',
+      'Open your profile and press "Delete My Account". Finish or cancel open bookings first. We remove your personal details and listings. Records of payments and agreements stay, and so do your reviews and messages, without your name on them.',
     ]],
     ['Is my card safe?', [
       'Card payments go through Stripe. We never see or store your full card number.',

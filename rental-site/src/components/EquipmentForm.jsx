@@ -6,6 +6,8 @@ import { Label } from '@/components/ui/label.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { X } from 'lucide-react'
 import PlaceInput from './PlaceInput'
+import { AgreementChecks, DocumentText } from './Agreement'
+import { answerTo, useAgreements } from '../lib/agreements'
 import { equipmentAPI } from '../lib/api'
 import { errorText, money } from '../lib/bookings'
 import { categories } from '../lib/categories'
@@ -21,6 +23,8 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
   const [photos, setPhotos] = useState(() => (item?.image_urls || []).map((url) => ({ url })))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [checks, setChecks] = useState({})
+  const promises = useAgreements().listing // empty while agreements are off
   const previews = useRef([])
 
   useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), [])
@@ -48,7 +52,7 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
       const files = photos.filter(({ file }) => file).map(({ file }) => file)
       const uploaded = files.length ? await uploadPhotos(files) : []
       const image_urls = photos.map(({ file, url }) => (file ? uploaded.shift() : url))
-      await (item ? equipmentAPI.update(item.id, { ...form, image_urls }) : equipmentAPI.create({ ...form, image_urls }))
+      await (item ? equipmentAPI.update(item.id, { ...form, image_urls }) : equipmentAPI.create({ ...form, image_urls, agreement: promises && answerTo(promises, checks) }))
       onSaved()
     } catch (err) {
       setError(err.name === 'InvalidStateError' || err.name === 'EncodingError'
@@ -135,6 +139,13 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
             {price('security_deposit', 'Deposit (optional)')}
             <p className="text-xs text-muted-foreground mt-1">The most a renter can be charged if you report damage and we approve it. Renters do not pay it up front.</p>
           </div>
+          {!item && promises && (
+            <div className="rounded-lg border p-4 space-y-3">
+              <p className="font-semibold">{promises.title}</p>
+              <DocumentText text={promises.body} />
+              <AgreementChecks document={promises} checks={checks} onChange={setChecks} />
+            </div>
+          )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex gap-3">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>

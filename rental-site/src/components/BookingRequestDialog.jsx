@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button.jsx'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
+import { BookingAgreements } from './Agreement'
 import CardForm from './CardForm'
 import { bookingsAPI } from '../lib/api'
 import { CANCELLATION_RULES, dateRange, errorText, money } from '../lib/bookings'
@@ -72,10 +73,12 @@ export default function BookingRequestDialog({ equipment, dates, booking: unfini
         </DialogHeader>
 
         {booking ? (
-          <div className="space-y-4">
-            <PriceSummary price={booking} />
-            <CardForm booking={booking} onSent={onSent} onClose={onClose} />
-          </div>
+          <BookingAgreements booking={booking} onClose={onClose}>
+            <div className="space-y-4">
+              <PriceSummary price={booking} />
+              <CardForm booking={booking} onSent={onSent} onClose={onClose} />
+            </div>
+          </BookingAgreements>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">

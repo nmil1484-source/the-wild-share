@@ -18,7 +18,7 @@ from src.models.booking import Booking  # noqa: E402
 from src.models.user import db  # noqa: E402
 from src.routes.bookings import send_request_if_held  # noqa: E402
 from src.site_time import today  # noqa: E402
-from src.utils.email_notifications import send_booking_email  # noqa: E402
+from src.utils.email_notifications import send_booking_email, send_signed_agreements  # noqa: E402
 
 
 def process(booking):
@@ -63,6 +63,8 @@ def run():
             if email:
                 print(f'Booking {booking_id}: {email}')
                 send_booking_email(booking, email)
+                if email == 'confirmed':
+                    send_signed_agreements(booking)
         except Exception as e:
             db.session.rollback()
             failures += 1

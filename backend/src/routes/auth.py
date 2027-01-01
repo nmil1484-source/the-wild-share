@@ -5,6 +5,7 @@ from flask import Blueprint, current_app, request, jsonify
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
+from src import agreements
 from src.models.user import db, User
 from src.closing import account_is_busy, close_account
 from src.utils.email_notifications import send_password_reset_email
@@ -41,6 +42,12 @@ def register():
     )
     
     db.session.add(new_user)
+    db.session.flush()
+    try:
+        agreements.record('signup', data.get('agreement'), f'{new_user.first_name} {new_user.last_name}', user_id=new_user.id)
+    except agreements.AgreementProblem as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 400
     db.session.commit()
     
     # Create access token with string identity

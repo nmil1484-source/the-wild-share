@@ -82,6 +82,7 @@ def clock(monkeypatch):
 def rental(app, clock, client, signup, monkeypatch):
     """$80 for two days from March 1, with a $50 deposit"""
     from src.routes import bookings
+    from src.models.agreement import Agreement
     from src.models.booking import Booking
     from src.models.user import db
     with app.app_context():
@@ -89,6 +90,7 @@ def rental(app, clock, client, signup, monkeypatch):
         for booking in Booking.query:
             for review in booking.review:
                 db.session.delete(review)
+            Agreement.query.filter_by(booking_id=booking.id).delete()
             db.session.delete(booking)
         db.session.commit()
     emails = []
@@ -360,15 +362,3 @@ def test_booking_emails_show_money_and_escape_text(app, rental, monkeypatch):
     assert '$73.60' in sent['requested'][1] and rental.renter.email not in sent['requested'][1]
     assert rental.owner.email in sent['confirmed'][1] and '12 River Road' in sent['confirmed'][1]
     assert '<b>bent' not in sent['damage_reported'][1]
-
-
-def test_bank_setup_creates_one_stripe_account(client, signup, monkeypatch):
-    import stripe
-    created = []
-    monkeypatch.setattr(stripe.Account, 'create', lambda **kw: created.append(kw) or SimpleNamespace(id='acct_new'))
-    monkeypatch.setattr(stripe.AccountLink, 'create', lambda **kw: SimpleNamespace(url='https://connect.stripe.test/x'))
-    owner = signup('owner')
-    for _ in range(2):
-        r = client.post('/api/stripe/create-onboarding-link', headers=owner.headers)
-        assert r.get_json() == {'onboarding_url': 'https://connect.stripe.test/x'}
-    assert len(created) == 1

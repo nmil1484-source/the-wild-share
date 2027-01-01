@@ -15,6 +15,8 @@ import Messages from './components/Messages'
 import ProfilePage from './components/ProfilePage'
 import SavedPage from './components/SavedPage'
 import BrowsePage from './components/BrowsePage'
+import { AgreementChecks, DocumentText, GuestSignPage, SignedAgreementsDialog } from './components/Agreement'
+import { answerTo, useAgreements } from './lib/agreements'
 import HelpPage from './components/HelpPage'
 import HomeSearch from './components/HomeSearch'
 import PhoneTabs from './components/PhoneTabs'
@@ -54,6 +56,9 @@ function App() {
   const [myEquipment, setMyEquipment] = useState([])
   const [myBookings, setMyBookings] = useState([])
   const [showAuthDialog, setShowAuthDialog] = useState(false)
+  const agreements = useAgreements() // empty while the server has them turned off
+  const [signupChecks, setSignupChecks] = useState({})
+  const [signedBooking, setSignedBooking] = useState(null)
   const [authMode, setAuthMode] = useState('login') // 'login', 'register', 'forgot-password', 'reset-password'
   const [resetToken, setResetToken] = useState('')
   const [resetEmail, setResetEmail] = useState('')
@@ -297,7 +302,7 @@ function App() {
   }
 
   const handleAuth = async (e) => {
-    if (authMode === 'register' && !authForm.terms_agreed) {
+    if (authMode === 'register' && !agreements.signup && !authForm.terms_agreed) {
       alert('You must agree to the Terms of Service and Privacy Policy to create an account.');
       return;
     }
@@ -330,7 +335,7 @@ function App() {
         // Normal login or register
         const response = authMode === 'login' 
           ? await authAPI.login({ email: authForm.email, password: authForm.password })
-          : await authAPI.register(authForm)
+          : await authAPI.register({ ...authForm, agreement: agreements.signup && answerTo(agreements.signup, signupChecks) })
         
         localStorage.setItem('access_token', response.data.access_token)
         localStorage.setItem('user', JSON.stringify(response.data.user))
@@ -716,6 +721,14 @@ function App() {
                         )}
                       </div>
                     )}
+                    {authMode === 'register' && agreements.signup && (
+                      <div className="space-y-3">
+                        <AgreementChecks document={agreements.signup} checks={signupChecks} onChange={setSignupChecks} />
+                        <p className="text-sm">
+                          Read the <a href="/terms-of-service" target="_blank" rel="noreferrer" className="underline text-emerald-700">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline text-emerald-700">Privacy Policy</a>.
+                        </p>
+                      </div>
+                    )}
                     <Button type="submit" className="w-full" disabled={loading}>
                       {loading ? 'Loading...' : (
                         authMode === 'login' ? 'Sign In' :
@@ -734,7 +747,7 @@ function App() {
                         Forgot password?
                       </Button>
                     )}
-                                        {authMode === 'register' && (
+                                        {authMode === 'register' && !agreements.signup && (
                       <div className="flex items-center space-x-2 mt-4">
                         <input type="checkbox" id="terms" checked={authForm.terms_agreed} onChange={(e) => setAuthForm({ ...authForm, terms_agreed: e.target.checked })} />
                         <Label htmlFor="terms" className="text-sm font-normal text-muted-foreground">
@@ -956,6 +969,9 @@ function App() {
                       <Button size="sm" onClick={() => setUnpaidBooking(booking)}>Add Card</Button>
                     )}
                     <Button variant="outline" size="sm" onClick={() => openConversation(booking.equipment, booking.owner)}>Message Owner</Button>
+                    {agreements.rental && booking.status !== 'unpaid' && (
+                      <Button variant="outline" size="sm" onClick={() => setSignedBooking(booking)}>Agreements</Button>
+                    )}
                     {canReportProblem(booking) && (
                       <Button variant="outline" size="sm" onClick={() => setProblemBooking(booking)}>Report a Problem</Button>
                     )}
@@ -1390,7 +1406,22 @@ function App() {
           </div>
         )}
 
-        {currentView === 'terms' && (
+        {signedBooking && <SignedAgreementsDialog booking={signedBooking} onClose={() => setSignedBooking(null)} />}
+
+        {currentView === 'sign' && <GuestSignPage key={pageId} token={pageId} />}
+
+        {currentView === 'terms' && agreements.rental && (
+          <div className="max-w-3xl mx-auto space-y-10">
+            {[agreements.rental, agreements.release].map((document) => (
+              <section key={document.kind}>
+                <h2 className="text-3xl font-bold mb-4">{document.title}</h2>
+                <DocumentText text={document.body.replace(/\{\{(\w+)\}\}/g, '($1)')} />
+              </section>
+            ))}
+          </div>
+        )}
+
+        {currentView === 'terms' && !agreements.rental && (
           <div className="max-w-4xl mx-auto">
             <h2 className="text-4xl font-bold mb-6">Rental Terms & Conditions</h2>
             
@@ -1593,7 +1624,12 @@ function App() {
         )}
 
         {currentView === 'terms-of-service' && (
-          <TermsOfServiceView setCurrentView={setCurrentView} />
+          agreements.signup ? (
+            <div className="max-w-3xl mx-auto">
+              <h2 className="text-3xl font-bold mb-4">{agreements.signup.title}</h2>
+              <DocumentText text={agreements.signup.body} />
+            </div>
+          ) : <TermsOfServiceView setCurrentView={setCurrentView} />
         )}
 
         {currentView === 'privacy-policy' && (
