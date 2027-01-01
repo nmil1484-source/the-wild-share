@@ -82,6 +82,18 @@ export const reviewsAPI = {
   canReview: (bookingId) => api.get(`/bookings/${bookingId}/can-review`),
 };
 
+// Public profiles
+export const usersAPI = {
+  getProfile: (id) => api.get(`/users/${id}`),
+};
+
+// Saved listings
+export const savedAPI = {
+  getAll: () => api.get('/saved'),
+  add: (equipmentId) => api.put(`/saved/${equipmentId}`),
+  remove: (equipmentId) => api.delete(`/saved/${equipmentId}`),
+};
+
 // Identity Verification API
 export const identityAPI = {
   createVerificationSession: () => api.post('/identity/create-verification-session'),
