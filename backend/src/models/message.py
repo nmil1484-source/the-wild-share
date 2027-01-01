@@ -12,10 +12,15 @@ class Message(db.Model):
     is_read = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
+    __table_args__ = (
+        db.Index('ix_messages_receiver_read', 'receiver_id', 'is_read'),
+        db.Index('ix_messages_equipment_sender', 'equipment_id', 'sender_id'),
+    )
+    
     # Relationships
-    sender = db.relationship('User', foreign_keys=[sender_id], backref='sent_messages')
-    receiver = db.relationship('User', foreign_keys=[receiver_id], backref='received_messages')
-    equipment = db.relationship('Equipment', backref='messages')
+    sender = db.relationship('User', foreign_keys=[sender_id], backref=db.backref('sent_messages', cascade='all, delete-orphan'))
+    receiver = db.relationship('User', foreign_keys=[receiver_id], backref=db.backref('received_messages', cascade='all, delete-orphan'))
+    equipment = db.relationship('Equipment', backref=db.backref('messages', cascade='all, delete-orphan'))
     
     def __repr__(self):
         return f'<Message {self.id} from {self.sender_id} to {self.receiver_id}>'
@@ -30,6 +35,6 @@ class Message(db.Model):
             'receiver_name': self.receiver.public_name if self.receiver else None,
             'message': self.message,
             'is_read': self.is_read,
-            'created_at': self.created_at.isoformat() if self.created_at else None
+            'created_at': self.created_at.isoformat() + 'Z' if self.created_at else None  # Z: stored in UTC
         }
 

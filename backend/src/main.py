@@ -12,7 +12,7 @@ from flask_limiter.util import get_remote_address
 from datetime import timedelta
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from src.models.user import db
+from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.booking import Booking
 from src.models.payment import Payment
@@ -78,6 +78,15 @@ CORS(app, resources={
 
 # Initialize extensions
 jwt = JWTManager(app)
+
+
+@jwt.token_in_blocklist_loader
+def account_is_closed(_header, payload):
+    """Sign-ins last 30 days, so a ban or deletion has to end them too"""
+    user = db.session.get(User, int(payload['sub']))
+    return user is None or bool(user.is_banned)
+
+
 limiter = Limiter(
     app=app,
     key_func=get_remote_address,
@@ -120,6 +129,7 @@ with app.app_context():
 
 # Register API blueprints FIRST (so they take priority)
 app.register_blueprint(auth_bp, url_prefix='/api/auth')
+app.register_blueprint(messages_bp, url_prefix='/api')
 
 
 def account_key():
@@ -129,17 +139,22 @@ def account_key():
     return str(email).strip().lower() if email else get_remote_address()
 
 
+def session_key():
+    """One limit per signed-in person"""
+    return request.headers.get('Authorization') or get_remote_address()
+
+
 for endpoint, limit, key in [
     ('auth.login', '10 per minute', account_key),
     ('auth.request_password_reset', '5 per hour', account_key),
     ('auth.reset_password', '30 per minute', get_remote_address),
     ('auth.register', '60 per hour', get_remote_address),
+    ('messages.send_message', '30 per minute', session_key),
 ]:
     app.view_functions[endpoint] = limiter.limit(limit, key_func=key)(app.view_functions[endpoint])
 
 app.register_blueprint(equipment_bp, url_prefix='/api')
 app.register_blueprint(bookings_bp, url_prefix='/api')
-app.register_blueprint(messages_bp, url_prefix='/api')
 app.register_blueprint(upload_bp, url_prefix='/api')
 app.register_blueprint(verification_bp, url_prefix='/api')
 app.register_blueprint(contracts_bp, url_prefix='/api')

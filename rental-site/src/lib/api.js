@@ -64,11 +64,11 @@ export const payoutsAPI = {
 
 // Messages API
 export const messagesAPI = {
-  sendMessage: (equipmentId, message) => api.post(`/equipment/${equipmentId}/messages`, { message }),
-  getEquipmentMessages: (equipmentId) => api.get(`/equipment/${equipmentId}/messages`),
+  // partnerId is the renter when the owner writes; renters always reach the owner
+  sendMessage: (equipmentId, message, partnerId) => api.post(`/equipment/${equipmentId}/messages`, { message, partner_id: partnerId }),
+  getConversation: (equipmentId, partnerId, params) => api.get(`/equipment/${equipmentId}/messages`, { params: { partner_id: partnerId, ...params } }),
   getMyMessages: () => api.get('/messages'),
   getUnreadCount: () => api.get('/messages/unread-count'),
-  markAsRead: (messageId) => api.put(`/messages/${messageId}/read`),
 };
 
 // Reviews API
