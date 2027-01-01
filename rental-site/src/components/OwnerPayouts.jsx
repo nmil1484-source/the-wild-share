@@ -29,7 +29,7 @@ export default function OwnerPayouts() {
   if (!status && !error) return null
 
   const ready = status?.onboarding_complete
-  const inReview = status?.details_submitted && !ready
+  const started = status?.has_account && !ready
 
   return (
     <Card className={`mb-8 ${ready ? '' : 'border-amber-500 bg-amber-50'}`}>
@@ -37,8 +37,8 @@ export default function OwnerPayouts() {
         <CardTitle>{ready ? 'Payouts are set up' : 'Set up payouts to accept bookings'}</CardTitle>
         <CardDescription>
           {ready && 'We pay you through Stripe the day after each pickup.'}
-          {inReview && 'Stripe is reviewing your details or needs more information. Renters cannot book your equipment until this is done.'}
-          {!ready && !inReview && 'Connect your bank account through Stripe. Renters cannot book your equipment until this is done.'}
+          {started && 'Stripe needs more details from you, or is still checking the ones you sent. Renters cannot book your equipment until this is done.'}
+          {!ready && !started && 'Connect your bank account through Stripe. Renters cannot book your equipment until this is done.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">

@@ -3,6 +3,7 @@ import re
 
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
+from src import agreements
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.review import Review
@@ -306,6 +307,13 @@ def create_equipment():
     )
     
     db.session.add(new_equipment)
+    db.session.flush()
+    try:
+        agreements.record('listing', data.get('agreement'), f'{user.first_name} {user.last_name}',
+                          user_id=user_id, equipment_id=new_equipment.id)
+    except agreements.AgreementProblem as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 400
     db.session.commit()
     
     return jsonify({

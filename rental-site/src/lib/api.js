@@ -106,6 +106,14 @@ export const savedAPI = {
 };
 
 // Reports about listings and people
+export const agreementsAPI = {
+  getDocuments: () => api.get('/agreements'),
+  getForBooking: (bookingId) => api.get(`/bookings/${bookingId}/agreements`),
+  acceptForBooking: (bookingId, kind, answer) => api.post(`/bookings/${bookingId}/agreements/${kind}`, answer),
+  getGuestRelease: (token) => api.get(`/agreements/guest/${token}`),
+  signAsGuest: (token, answer) => api.post(`/agreements/guest/${token}`, answer),
+}
+
 export const reportsAPI = {
   create: (data) => api.post('/reports', data),
 };

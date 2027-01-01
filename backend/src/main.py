@@ -27,19 +27,17 @@ from src.routes.bookings import bookings_bp
 from src.routes.messages import messages_bp
 from src.routes.upload import upload_bp
 from src.routes.verification import verification_bp
-from src.routes.contracts import contracts_bp
-from src.routes.legal import legal_bp
 from src.routes.identity_verification import identity_verification_bp
 from src.routes.reviews import reviews_bp
 from src.routes.availability import availability_bp
 from src.routes.dashboard import dashboard_bp
-from src.routes.sample_contract import sample_contract_bp
 from src.routes.admin import admin_bp
 from src.routes.admin_moderation import admin_mod_bp
 from src.routes.subscription import subscription_bp
 from src.routes.boost import boost_bp
 from src.routes.user import user_bp
 from src.routes.reports import reports_bp
+from src.routes.agreements import agreements_bp
 from src.routes.stripe_connect import stripe_connect_bp
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
@@ -158,16 +156,14 @@ for endpoint, limit, key in [
 app.register_blueprint(equipment_bp, url_prefix='/api')
 app.register_blueprint(user_bp, url_prefix='/api')
 app.register_blueprint(reports_bp, url_prefix='/api')
+app.register_blueprint(agreements_bp, url_prefix='/api')
 app.register_blueprint(bookings_bp, url_prefix='/api')
 app.register_blueprint(upload_bp, url_prefix='/api')
 app.register_blueprint(verification_bp, url_prefix='/api')
-app.register_blueprint(contracts_bp, url_prefix='/api')
-app.register_blueprint(legal_bp, url_prefix='/legal')
 app.register_blueprint(identity_verification_bp, url_prefix='/api')
 app.register_blueprint(reviews_bp, url_prefix='/api')
 app.register_blueprint(availability_bp, url_prefix='/api')
 app.register_blueprint(dashboard_bp, url_prefix='/api')
-app.register_blueprint(sample_contract_bp, url_prefix='/api')
 app.register_blueprint(admin_bp, url_prefix='/api')
 app.register_blueprint(admin_mod_bp, url_prefix='/api')
 app.register_blueprint(subscription_bp, url_prefix='/api/subscription')
