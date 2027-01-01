@@ -45,6 +45,7 @@ class User(db.Model):
     subscription_end_date = db.Column(db.DateTime)
     trial_ends_at = db.Column(db.DateTime)  # For free trials
     
+    deleted_at = db.Column(db.DateTime)  # Closed account, see closing.py
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -58,6 +59,8 @@ class User(db.Model):
     @property
     def public_name(self):
         """The name strangers see"""
+        if self.deleted_at:
+            return 'Deleted user'
         return f"{self.first_name or 'User'} {self.last_name[:1] + '.' if self.last_name else ''}".strip()
 
     def to_dict(self):

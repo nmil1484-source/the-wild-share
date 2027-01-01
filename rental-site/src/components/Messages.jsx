@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { ChevronLeft, Send } from 'lucide-react'
+import { ChevronLeft, Flag, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
@@ -21,7 +21,7 @@ function useRefresh(callback) {
   }, [callback])
 }
 
-function Thread({ conversation, userId, onBack, onChange }) {
+function Thread({ conversation, userId, onBack, onChange, onReport }) {
   const { equipment_id: equipmentId, partner_id: partnerId } = conversation
   const [messages, setMessages] = useState([])
   const [hasOlder, setHasOlder] = useState(false)
@@ -81,10 +81,13 @@ function Thread({ conversation, userId, onBack, onChange }) {
           <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack} aria-label="Back to conversations">
             <ChevronLeft className="h-5 w-5" />
           </Button>
-          <div>
+          <div className="min-w-0">
             <CardTitle>{conversation.partner_name}</CardTitle>
             <CardDescription>About: {conversation.equipment_name}</CardDescription>
           </div>
+          <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => onReport({ user_id: partnerId, name: conversation.partner_name })}>
+            <Flag className="h-4 w-4 mr-1" />Report
+          </Button>
         </div>
       </CardHeader>
       <CardContent className="flex-1 overflow-y-auto p-4 space-y-4" aria-live="polite">
@@ -126,7 +129,7 @@ function Thread({ conversation, userId, onBack, onChange }) {
 }
 
 /** The inbox. Pass `start` to open a conversation, including one with no messages yet. */
-export default function Messages({ user, start, onChange }) {
+export default function Messages({ user, start, onChange, onReport }) {
   const [conversations, setConversations] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [selected, setSelected] = useState(start || null)
@@ -187,6 +190,7 @@ export default function Messages({ user, start, onChange }) {
               userId={user.id}
               onBack={() => setSelected(null)}
               onChange={load}
+              onReport={onReport}
             />
           ) : (
             <Card className="h-[600px] flex items-center justify-center">

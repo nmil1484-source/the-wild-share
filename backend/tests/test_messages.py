@@ -97,7 +97,8 @@ def test_ban_ends_the_session(app, client, chat):
 def test_listing_with_messages_can_be_deleted(client, chat):
     chat.send(chat.ana, 'Hi')
     assert client.delete(f'/api/equipment/{chat.item}', headers=chat.owner.headers).status_code == 200
-    assert chat.inbox(chat.ana) == []
+    assert [c['last_message'] for c in chat.inbox(chat.ana)] == ['Hi']  # people keep their history
+    assert chat.send(chat.ana, 'Still there?')[0] == 400
     assert client.delete('/api/auth/delete-account', headers=chat.ana.headers).status_code == 200
 
 

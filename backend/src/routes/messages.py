@@ -66,9 +66,15 @@ def send_message(equipment_id):
     if not equipment:
         return jsonify({'error': 'Equipment not found'}), 404
     
+    if equipment.deleted_at:
+        return jsonify({'error': 'This listing was removed, so you can no longer write about it'}), 400
+    
     partner, error = find_partner(equipment, user_id, data.get('partner_id'))
     if error:
         return jsonify({'error': error}), 400
+    
+    if partner.deleted_at:
+        return jsonify({'error': 'This person closed their account'}), 400
     
     renter_id = partner.id if user_id == equipment.owner_id else user_id
     if not any(booking.contact_is_shared for booking in renter_bookings(equipment_id, renter_id)):

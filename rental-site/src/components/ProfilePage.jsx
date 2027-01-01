@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
-import { Shield, User } from 'lucide-react'
+import { Flag, Shield, User } from 'lucide-react'
 import EquipmentCard from './EquipmentCard'
 import Reviews from './Reviews'
 import { Rating } from './Stars'
 import { usersAPI } from '../lib/api'
 
 /** An owner's public page */
-export default function ProfilePage({ userId, onOpen }) {
+export default function ProfilePage({ userId, viewerId, onOpen, onReport }) {
   const [person, setPerson] = useState(null)
   const [problem, setProblem] = useState(null)
 
@@ -56,6 +56,9 @@ export default function ProfilePage({ userId, onOpen }) {
         <h3 className="text-xl font-semibold mb-4">Reviews from renters</h3>
         <Reviews reviews={person.reviews} about="owner" />
       </section>
+      {viewerId !== userId && (
+        <button className="flex items-center gap-1 text-sm text-muted-foreground underline" onClick={() => onReport({ user_id: userId, name: person.name })}><Flag className="h-4 w-4" />Report this person</button>
+      )}
     </div>
   )
 }

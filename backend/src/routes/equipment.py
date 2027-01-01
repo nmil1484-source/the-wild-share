@@ -6,7 +6,7 @@ from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.review import Review
 from src.places import place_matches
-from src.rental_payments import has_unfinished_money
+from src.closing import close_listing, listing_is_busy
 from src.routes.bookings import can_take_bookings, open_for, parse_dates
 from src.routes.messages import hide_contact_details
 from datetime import datetime
@@ -178,7 +178,7 @@ def get_equipment(equipment_id):
     """Get a specific equipment item with owner details"""
     equipment = db.session.get(Equipment, equipment_id)
     
-    if not equipment or not (equipment.is_public or get_jwt_identity() == str(equipment.owner_id)):
+    if not equipment or equipment.deleted_at or not (equipment.is_public or get_jwt_identity() == str(equipment.owner_id)):
         return jsonify({'error': 'Equipment not found'}), 404
     
     owner = equipment.owner
@@ -263,7 +263,7 @@ def update_equipment(equipment_id):
     user_id = int(get_jwt_identity())
     equipment = Equipment.query.get(equipment_id)
     
-    if not equipment:
+    if not equipment or equipment.deleted_at:
         return jsonify({'error': 'Equipment not found'}), 404
     
     # Check if user is the owner
@@ -320,17 +320,17 @@ def delete_equipment(equipment_id):
     user_id = int(get_jwt_identity())
     equipment = Equipment.query.get(equipment_id)
     
-    if not equipment:
+    if not equipment or equipment.deleted_at:
         return jsonify({'error': 'Equipment not found'}), 404
     
     # Check if user is the owner
     if equipment.owner_id != user_id:
         return jsonify({'error': 'You can only delete your own equipment'}), 403
     
-    if any(has_unfinished_money(booking) for booking in equipment.bookings):
+    if listing_is_busy(equipment):
         return jsonify({'error': 'This listing has open requests, bookings or payments. Finish or cancel them first.'}), 409
     
-    db.session.delete(equipment)
+    close_listing(equipment)
     db.session.commit()
     
     return jsonify({'message': 'Equipment deleted successfully'}), 200
@@ -340,7 +340,7 @@ def delete_equipment(equipment_id):
 def get_my_equipment():
     """Get all equipment owned by the current user"""
     user_id = int(get_jwt_identity())
-    equipment_list = Equipment.query.filter_by(owner_id=user_id).all()
+    equipment_list = Equipment.query.filter_by(owner_id=user_id, deleted_at=None).order_by(Equipment.id.desc()).all()
     
     return jsonify([to_owner_dict(item) for item in equipment_list]), 200
 

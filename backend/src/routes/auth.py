@@ -6,7 +6,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from src.models.user import db, User
-from src.rental_payments import has_unfinished_money
+from src.closing import account_is_busy, close_account
 from src.utils.email_notifications import send_password_reset_email
 
 auth_bp = Blueprint('auth', __name__)
@@ -138,12 +138,10 @@ def delete_account():
     if not user:
         return jsonify({'error': 'User not found'}), 404
     
-    bookings = list(user.bookings) + [b for item in user.equipment for b in item.bookings]
-    if any(has_unfinished_money(booking) for booking in bookings):
+    if account_is_busy(user):
         return jsonify({'error': 'You have open requests, bookings or payments. Finish or cancel them first.'}), 409
     
-    # Delete the user (cascade will delete related equipment and bookings)
-    db.session.delete(user)
+    close_account(user)
     db.session.commit()
     
     return jsonify({
