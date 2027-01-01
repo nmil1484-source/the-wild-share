@@ -85,7 +85,7 @@
 - [ ] Go to SES → Verified identities
 - [ ] Click "Create identity"
 - [ ] Choose "Email address"
-- [ ] Enter: `thewildshare@gmail.com`
+- [ ] Enter: `support@thewildshare.com`
 - [ ] Click verification link in email
 
 #### Update Environment Variables
@@ -93,7 +93,7 @@
 AWS_ACCESS_KEY_ID=your_access_key
 AWS_SECRET_ACCESS_KEY=your_secret_key
 AWS_REGION=us-east-1
-SENDER_EMAIL=thewildshare@gmail.com
+SENDER_EMAIL=support@thewildshare.com
 ```
 
 ---

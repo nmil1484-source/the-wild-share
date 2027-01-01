@@ -1612,8 +1612,8 @@ function App() {
                     <div>
                       <Label className="text-lg">Email</Label>
                       <p className="mt-2">
-                        <a href="mailto:thewildshare@gmail.com" className="text-emerald-600 hover:text-emerald-700 text-lg">
-                          thewildshare@gmail.com
+                        <a href="mailto:support@thewildshare.com" className="text-emerald-600 hover:text-emerald-700 text-lg">
+                          support@thewildshare.com
                         </a>
                       </p>
                     </div>
@@ -2036,7 +2036,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    First, try to resolve the issue directly through respectful communication. If that doesn't work, contact us at thewildshare@gmail.com with details and documentation (photos, messages, receipts). We'll help mediate and find a fair resolution.
+                    First, try to resolve the issue directly through respectful communication. If that doesn't work, contact us at support@thewildshare.com with details and documentation (photos, messages, receipts). We'll help mediate and find a fair resolution.
                   </p>
                 </CardContent>
               </Card>
@@ -2058,7 +2058,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Contact us at <a href="mailto:thewildshare@gmail.com" className="text-emerald-600 hover:text-emerald-700">thewildshare@gmail.com</a> and we'll be happy to help!
+                    Contact us at <a href="mailto:support@thewildshare.com" className="text-emerald-600 hover:text-emerald-700">support@thewildshare.com</a> and we'll be happy to help!
                   </p>
                 </CardContent>
               </Card>
@@ -2179,7 +2179,7 @@ function App() {
             <div>
               <h4 className="font-semibold mb-4">Contact</h4>
               <ul className="space-y-2 text-slate-400">
-                <li><a href="mailto:thewildshare@gmail.com" className="hover:text-white transition-colors">thewildshare@gmail.com</a></li>
+                <li><a href="mailto:support@thewildshare.com" className="hover:text-white transition-colors">support@thewildshare.com</a></li>
               </ul>
             </div>
           </div>

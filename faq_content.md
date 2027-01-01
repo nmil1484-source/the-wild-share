@@ -65,7 +65,7 @@ We offer five main categories:
 - You can message owners with questions before booking
 
 ### What if the equipment is damaged or doesn't work?
-Contact the owner immediately if you discover any issues. Do not use damaged or malfunctioning equipment. Document the problem with photos and reach out to us at thewildshare@gmail.com for assistance.
+Contact the owner immediately if you discover any issues. Do not use damaged or malfunctioning equipment. Document the problem with photos and reach out to us at support@thewildshare.com for assistance.
 
 ### Am I insured when renting equipment?
 The Wild Share does not provide insurance. We strongly recommend:
@@ -170,11 +170,11 @@ Click "Forgot Password" on the login page and follow the instructions to reset y
 ### What if I have a dispute with another user?
 1. Try to resolve the issue directly with the other party
 2. Document everything (messages, photos, receipts)
-3. Contact us at thewildshare@gmail.com with details
+3. Contact us at support@thewildshare.com with details
 4. We'll mediate and help find a fair resolution
 
 ### How do I report suspicious activity?
-Email us immediately at thewildshare@gmail.com with:
+Email us immediately at support@thewildshare.com with:
 - User's name and profile information
 - Description of the suspicious activity
 - Any relevant screenshots or evidence
@@ -190,10 +190,10 @@ Try these steps:
 2. Clear your browser cache and cookies
 3. Try a different browser
 4. Check your internet connection
-5. If the problem persists, email us at thewildshare@gmail.com
+5. If the problem persists, email us at support@thewildshare.com
 
 ### I didn't receive a confirmation email
-Check your spam folder. If it's not there, contact us at thewildshare@gmail.com with your booking details.
+Check your spam folder. If it's not there, contact us at support@thewildshare.com with your booking details.
 
 ### Can I use The Wild Share on mobile?
 Yes! Our website is fully mobile-responsive and works on all smartphones and tablets. A dedicated mobile app may be coming in the future.
@@ -203,7 +203,7 @@ Yes! Our website is fully mobile-responsive and works on all smartphones and tab
 ## Contact & Support
 
 ### How do I contact customer support?
-Email: thewildshare@gmail.com
+Email: support@thewildshare.com
 Response time: 24-48 hours during business days
 
 For urgent issues with active rentals, include your booking ID in the subject line.
@@ -212,7 +212,7 @@ For urgent issues with active rentals, include your booking ID in the subject li
 We currently operate via email support only. This allows us to keep costs low and pass savings on to our users.
 
 ### Can I suggest a new feature?
-Absolutely! We love hearing from our community. Email your suggestions to thewildshare@gmail.com.
+Absolutely! We love hearing from our community. Email your suggestions to support@thewildshare.com.
 
 ### Are you hiring?
 Not at the moment, but check back soon! Follow us on social media for updates.
@@ -221,5 +221,5 @@ Not at the moment, but check back soon! Follow us on social media for updates.
 
 ## Still have questions?
 
-Can't find what you're looking for? Email us at **thewildshare@gmail.com** and we'll get back to you within 24-48 hours!
+Can't find what you're looking for? Email us at **support@thewildshare.com** and we'll get back to you within 24-48 hours!
 
