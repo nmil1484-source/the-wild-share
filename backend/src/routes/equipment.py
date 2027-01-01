@@ -5,11 +5,12 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.review import Review
+from src.places import place_matches
 from src.rental_payments import has_unfinished_money
-from src.routes.bookings import can_take_bookings
+from src.routes.bookings import can_take_bookings, open_for, parse_dates
 from src.routes.messages import hide_contact_details
 from datetime import datetime
-from sqlalchemy import or_, and_, case, func
+from sqlalchemy import or_, case, func
 
 equipment_bp = Blueprint('equipment', __name__)
 
@@ -29,42 +30,33 @@ def to_owner_dict(equipment):
 @equipment_bp.route('/equipment', methods=['GET'])
 def get_all_equipment():
     """
-    Get all available equipment with advanced filtering and search
+    Search the listings
     
     Query Parameters:
-    - search: Search in name, description, capacity_spec
-    - category: Filter by category
-    - min_price: Minimum daily price
-    - max_price: Maximum daily price
-    - city: Filter by owner's city
-    - state: Filter by owner's state
-    - sort_by: price_asc, price_desc, newest, oldest
-    - limit: Number of results (default 50)
-    - offset: Pagination offset (default 0)
+    - search: words that must all appear in the name, description, specs, category or location
+    - location: a city, a state, or both
+    - category
+    - min_price, max_price: daily price
+    - start_date, end_date: only items that can be booked for all of these days
+    - sort_by: newest (default, promoted first), price_asc, price_desc, rating, featured (for the home page)
+    - limit (default 50, at most 100), offset
     """
-    
-    # Start with base query for available equipment
     query = Equipment.listed()
     
-    # Search functionality
-    search_term = request.args.get('search', '').strip()
-    if search_term:
-        search_pattern = f"%{search_term}%"
-        query = query.filter(
-            or_(
-                Equipment.name.ilike(search_pattern),
-                Equipment.description.ilike(search_pattern),
-                Equipment.capacity_spec.ilike(search_pattern),
-                Equipment.category.ilike(search_pattern)
-            )
-        )
+    for word in request.args.get('search', '').split()[:10]:
+        query = query.filter(or_(*(
+            column.icontains(word, autoescape=True)
+            for column in (Equipment.name, Equipment.description, Equipment.capacity_spec, Equipment.category, Equipment.location)
+        )))
     
-    # Category filter
+    place = request.args.get('location', '').strip()
+    if place:
+        query = query.filter(place_matches(Equipment.location, place))
+    
     category = request.args.get('category')
     if category and category != 'all':
-        query = query.filter_by(category=category)
+        query = query.filter(Equipment.category == category)
     
-    # Price filters
     min_price = request.args.get('min_price', type=float)
     if min_price is not None:
         query = query.filter(Equipment.daily_price >= min_price)
@@ -73,33 +65,26 @@ def get_all_equipment():
     if max_price is not None:
         query = query.filter(Equipment.daily_price <= max_price)
     
-    # Location filters (requires joining with User table)
-    city = request.args.get('city')
-    state = request.args.get('state')
+    if request.args.get('start_date') or request.args.get('end_date'):
+        start, end, error = parse_dates(request.args)
+        if error:
+            return jsonify({'error': error}), 400
+        query = query.filter(*open_for(start, end))
     
-    if city or state:
-        query = query.join(User, Equipment.owner_id == User.id)
-        if city:
-            query = query.filter(User.city.ilike(f"%{city}%"))
-        if state:
-            query = query.filter(User.state.ilike(f"%{state}%"))
+    # Listings with an active paid boost come first, and the website labels them
+    now = datetime.utcnow()
+    boosted_first = case((Equipment.boost_expires_at > now, 0), else_=1)
+    newest = (Equipment.created_at.desc(), Equipment.id.desc())
+    orders = {
+        'price_asc': (Equipment.daily_price.asc(), *newest),
+        'price_desc': (Equipment.daily_price.desc(), *newest),
+        'rating': (func.coalesce(Equipment.average_rating, 0).desc(), *newest),
+        'featured': (case((Equipment.homepage_featured_expires_at > now, 0), else_=1), boosted_first, *newest),
+    }
+    query = query.order_by(*orders.get(request.args.get('sort_by'), (boosted_first, *newest)))
     
-    # Sorting
-    sort_by = request.args.get('sort_by', 'newest')
-    if sort_by == 'price_asc':
-        query = query.order_by(Equipment.daily_price.asc())
-    elif sort_by == 'price_desc':
-        query = query.order_by(Equipment.daily_price.desc())
-    elif sort_by == 'oldest':
-        query = query.order_by(Equipment.created_at.asc())
-    else:  # newest (default)
-        # Listings with an active paid boost come first, and the website labels them
-        boosted_first = case((Equipment.boost_expires_at > datetime.utcnow(), 0), else_=1)
-        query = query.order_by(boosted_first, Equipment.created_at.desc())
-    
-    # Pagination
-    limit = request.args.get('limit', 50, type=int)
-    offset = request.args.get('offset', 0, type=int)
+    limit = min(max(request.args.get('limit', 50, type=int), 1), 100)
+    offset = max(request.args.get('offset', 0, type=int), 0)
     
     # Get total count before pagination
     total_count = query.count()

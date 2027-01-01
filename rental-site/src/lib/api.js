@@ -33,7 +33,7 @@ export const authAPI = {
 
 // Equipment API
 export const equipmentAPI = {
-  getAll: (category) => api.get('/equipment', { params: { category } }),
+  search: (params) => api.get('/equipment', { params }),
   getById: (id) => api.get(`/equipment/${id}`),
   create: (data) => api.post('/equipment', data),
   update: (id, data) => api.put(`/equipment/${id}`, data),

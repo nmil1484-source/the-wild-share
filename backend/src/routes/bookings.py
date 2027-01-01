@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 import stripe
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
+from sqlalchemy import and_
 
 from src.models.user import db, User
 from src.models.equipment import BlockedDay, Equipment
@@ -72,6 +73,16 @@ def is_open(equipment_id, start, end):
     """Whether people can ask for these dates: not booked, and not blocked by the owner"""
     blocked = BlockedDay.query.filter(BlockedDay.equipment_id == equipment_id, BlockedDay.day.between(start, end))
     return not is_booked(equipment_id, start, end) and blocked.first() is None
+
+
+def open_for(start, end):
+    """is_open() and can_take_bookings() as conditions for a search"""
+    return (
+        ~Equipment.bookings.any(and_(
+            Booking.status.in_(BOOKED_STATUSES), Booking.start_date <= end, Booking.end_date >= start)),
+        ~Equipment.blocked_days.any(BlockedDay.day.between(start, end)),
+        Equipment.owner.has(and_(User.stripe_account_id.isnot(None), User.stripe_onboarding_complete.is_(True)))
+    )
 
 
 def can_take_bookings(equipment):
