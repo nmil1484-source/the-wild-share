@@ -16,7 +16,7 @@ def admin_required(fn):
         current_user_id = get_jwt_identity()
         user = User.query.get(current_user_id)
         
-        if not user or not user.is_admin:
+        if not user or not user.is_admin or user.is_banned:
             return jsonify({'error': 'Admin privileges required'}), 403
         
         return fn(*args, **kwargs)
@@ -104,10 +104,9 @@ def get_all_users():
 
 @admin_mod_bp.route('/admin/users/<int:user_id>', methods=['GET'])
 @admin_required
-def get_user_details():
+def get_user_details(user_id):
     """Get detailed information about a specific user"""
     try:
-        user_id = request.view_args['user_id']
         user = User.query.get(user_id)
         
         if not user:
@@ -128,10 +127,9 @@ def get_user_details():
 
 @admin_mod_bp.route('/admin/users/<int:user_id>/ban', methods=['POST'])
 @admin_required
-def ban_user():
+def ban_user(user_id):
     """Ban a user"""
     try:
-        user_id = request.view_args['user_id']
         current_user_id = get_jwt_identity()
         data = request.get_json()
         
@@ -159,10 +157,9 @@ def ban_user():
 
 @admin_mod_bp.route('/admin/users/<int:user_id>/unban', methods=['POST'])
 @admin_required
-def unban_user():
+def unban_user(user_id):
     """Unban a user"""
     try:
-        user_id = request.view_args['user_id']
         user = User.query.get(user_id)
         
         if not user:
@@ -185,10 +182,9 @@ def unban_user():
 
 @admin_mod_bp.route('/admin/users/<int:user_id>', methods=['DELETE'])
 @admin_required
-def delete_user():
+def delete_user(user_id):
     """Delete a user and all their data"""
     try:
-        user_id = request.view_args['user_id']
         user = User.query.get(user_id)
         
         if not user:
@@ -249,10 +245,9 @@ def get_all_equipment():
 
 @admin_mod_bp.route('/admin/equipment/<int:equipment_id>/approve', methods=['POST'])
 @admin_required
-def approve_equipment():
+def approve_equipment(equipment_id):
     """Approve an equipment listing"""
     try:
-        equipment_id = request.view_args['equipment_id']
         current_user_id = get_jwt_identity()
         
         equipment = Equipment.query.get(equipment_id)
@@ -276,10 +271,9 @@ def approve_equipment():
 
 @admin_mod_bp.route('/admin/equipment/<int:equipment_id>/reject', methods=['POST'])
 @admin_required
-def reject_equipment():
+def reject_equipment(equipment_id):
     """Reject an equipment listing"""
     try:
-        equipment_id = request.view_args['equipment_id']
         current_user_id = get_jwt_identity()
         data = request.get_json()
         
@@ -304,10 +298,9 @@ def reject_equipment():
 
 @admin_mod_bp.route('/admin/equipment/<int:equipment_id>', methods=['DELETE'])
 @admin_required
-def delete_equipment():
+def delete_equipment(equipment_id):
     """Delete an equipment listing"""
     try:
-        equipment_id = request.view_args['equipment_id']
         equipment = Equipment.query.get(equipment_id)
         
         if not equipment:

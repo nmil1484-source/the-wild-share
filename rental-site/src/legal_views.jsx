@@ -39,7 +39,7 @@ export const TermsOfServiceView = ({ setCurrentView }) => (
 
       <div>
         <h2 className="text-2xl font-bold text-emerald-700 border-b border-slate-300 pb-2 mb-3">5. Fees and Payments</h2>
-        <p>We charge a platform fee for each booking, which is a percentage of the total rental cost. All payments are processed through our third-party payment provider, Stripe. By making or receiving payments on The Wild Share, you agree to Stripe's terms of service.</p>
+        <p>Creating an account, browsing and posting standard listings are free, and we do not take a commission on rentals. We charge only for optional listing boosts. Payments made on The Wild Share are processed through our third-party payment provider, Stripe. By making or receiving payments on The Wild Share, you agree to Stripe's terms of service.</p>
       </div>
 
       <div>

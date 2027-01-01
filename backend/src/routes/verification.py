@@ -1,8 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from datetime import datetime
 from src.models.user import db, User
-from src.models.booking import Booking
 
 verification_bp = Blueprint('verification', __name__)
 
@@ -77,122 +75,6 @@ def get_trust_info():
             'gold': 'Rent any item (11+ completed rentals or verified)',
             'verified': 'Rent any item immediately (identity or credit check)'
         }
-    }), 200
-
-@verification_bp.route('/verify-identity', methods=['POST'])
-@jwt_required()
-def verify_identity():
-    """
-    Initiate identity verification process
-    In production, integrate with Stripe Identity or Plaid
-    """
-    user_id = int(get_jwt_identity())
-    user = User.query.get(user_id)
-    
-    if not user:
-        return jsonify({'error': 'User not found'}), 404
-    
-    data = request.get_json()
-    verification_type = data.get('type', 'identity')  # identity or credit
-    
-    # In production, integrate with verification service
-    # For now, return instructions
-    
-    if verification_type == 'credit':
-        return jsonify({
-            'message': 'Credit check initiated',
-            'instructions': 'To enable credit checks, integrate with Plaid or Stripe Identity',
-            'status': 'pending',
-            'verification_url': 'https://stripe.com/docs/identity',
-            'note': 'This is a placeholder. In production, this would redirect to verification service.'
-        }), 200
-    else:
-        return jsonify({
-            'message': 'Identity verification initiated',
-            'instructions': 'Upload government ID and take selfie',
-            'status': 'pending',
-            'verification_url': 'https://stripe.com/docs/identity',
-            'note': 'This is a placeholder. In production, this would redirect to Stripe Identity.'
-        }), 200
-
-@verification_bp.route('/verify-identity/complete', methods=['POST'])
-@jwt_required()
-def complete_verification():
-    """
-    Complete verification (webhook from verification service)
-    In production, this would be called by Stripe/Plaid webhook
-    """
-    user_id = int(get_jwt_identity())
-    user = User.query.get(user_id)
-    
-    if not user:
-        return jsonify({'error': 'User not found'}), 404
-    
-    data = request.get_json()
-    verification_type = data.get('type', 'identity')
-    
-    # Mark user as verified
-    if verification_type == 'credit':
-        user.is_credit_checked = True
-    else:
-        user.is_identity_verified = True
-    
-    user.verification_date = datetime.utcnow()
-    
-    # Upgrade to gold level immediately
-    user.trust_level = 'gold'
-    
-    db.session.commit()
-    
-    return jsonify({
-        'message': 'Verification completed successfully',
-        'trust_level': 'gold',
-        'can_rent_any_item': True
-    }), 200
-
-@verification_bp.route('/update-trust-level', methods=['POST'])
-def update_trust_level_webhook():
-    """
-    Update user trust level after booking completion
-    Called internally when booking is marked as completed
-    """
-    data = request.get_json()
-    user_id = data.get('user_id')
-    
-    if not user_id:
-        return jsonify({'error': 'user_id required'}), 400
-    
-    user = User.query.get(user_id)
-    if not user:
-        return jsonify({'error': 'User not found'}), 404
-    
-    # Count completed rentals
-    completed_count = Booking.query.filter_by(
-        renter_id=user_id,
-        status='completed'
-    ).count()
-    
-    user.completed_rentals = completed_count
-    
-    # Calculate new trust level
-    new_level = calculate_trust_level(
-        completed_count,
-        user.is_identity_verified or user.is_credit_checked
-    )
-    
-    old_level = user.trust_level
-    user.trust_level = new_level
-    
-    db.session.commit()
-    
-    level_upgraded = old_level != new_level
-    
-    return jsonify({
-        'message': 'Trust level updated',
-        'old_level': old_level,
-        'new_level': new_level,
-        'completed_rentals': completed_count,
-        'level_upgraded': level_upgraded
     }), 200
 
 @verification_bp.route('/check-rental-eligibility', methods=['POST'])

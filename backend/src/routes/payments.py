@@ -12,12 +12,10 @@ payments_bp = Blueprint('payments', __name__)
 
 stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', 'sk_test_placeholder')
 
-PLATFORM_COMMISSION_RATE = 0.10  # 10% platform commission
-
 @payments_bp.route('/create-payment-intent', methods=['POST'])
 @jwt_required()
 def create_payment_intent():
-    """Create a Stripe payment intent for a booking with platform commission"""
+    """Create a Stripe payment intent for a booking"""
     user_id = int(get_jwt_identity())
     data = request.get_json()
     
@@ -47,8 +45,6 @@ def create_payment_intent():
     
     # Calculate amounts
     total_amount = booking.total_cost + booking.deposit_amount
-    platform_fee = booking.total_cost * PLATFORM_COMMISSION_RATE
-    owner_payout = booking.total_cost - platform_fee
     
     try:
         # Create Stripe payment intent - hold ALL money on platform account
@@ -63,8 +59,7 @@ def create_payment_intent():
                 'owner_stripe_account': owner.stripe_account_id,
                 'rental_cost': booking.total_cost,
                 'deposit_amount': booking.deposit_amount,
-                'platform_fee': platform_fee,
-                'owner_payout': owner_payout
+                'owner_payout': booking.total_cost
             },
             description=f'Booking #{booking_id} - Rental + Deposit'
         )
@@ -96,17 +91,15 @@ def create_payment_intent():
             'total_amount': total_amount,
             'rental_cost': booking.total_cost,
             'deposit_amount': booking.deposit_amount,
-            'platform_fee': platform_fee,
-            'owner_receives': owner_payout,
+            'owner_receives': booking.total_cost,
             'breakdown': {
                 'rental_cost': booking.total_cost,
-                'platform_commission_10_percent': platform_fee,
-                'owner_payout_90_percent': owner_payout,
+                'owner_payout': booking.total_cost,
                 'deposit_held': booking.deposit_amount
             }
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({
             'error': 'Payment processing error',
             'message': str(e),
@@ -130,14 +123,31 @@ def confirm_payment():
     if not payments:
         return jsonify({'error': 'Payment not found'}), 404
     
+    booking = Booking.query.get(payments[0].booking_id)
+    if not booking or booking.renter_id != user_id:
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    # Ask Stripe whether the money actually arrived
+    try:
+        intent = stripe.PaymentIntent.retrieve(payment_intent_id)
+    except stripe.StripeError as e:
+        return jsonify({'error': 'Could not verify payment', 'message': str(e)}), 502
+    
+    if intent.status != 'succeeded':
+        return jsonify({'error': 'Payment has not completed'}), 400
+    
+    if all(payment.status != 'pending' for payment in payments):
+        return jsonify({
+            'message': 'Payment already confirmed',
+            'booking': booking.to_dict()
+        }), 200
+    
     # Update payment status
     for payment in payments:
         payment.status = 'completed'
     
     # Update booking status to confirmed
-    booking = Booking.query.get(payments[0].booking_id)
-    if booking:
-        booking.status = 'confirmed'
+    booking.status = 'confirmed'
     
     db.session.commit()
     
@@ -152,8 +162,8 @@ def confirm_payment():
     
     return jsonify({
         'message': 'Payment confirmed successfully',
-        'note': 'Payment received! Owner will receive their payout (90% of rental cost) after you return the equipment and they confirm its condition.',
-        'booking': booking.to_dict() if booking else None
+        'note': 'Payment received! Owner will receive their payout after you return the equipment and they confirm its condition.',
+        'booking': booking.to_dict()
     }), 200
 
 @payments_bp.route('/confirm-return', methods=['POST'])
@@ -231,12 +241,11 @@ def confirm_return():
         # Update deposit payment status
         deposit_payment.status = 'refunded' if refund_amount == deposit_payment.amount else 'partially_refunded'
         
-        # NOW transfer rental payout to owner (90% of rental cost + any damage charges)
+        # NOW transfer rental payout to owner (rental cost + any damage charges)
         equipment = Equipment.query.get(booking.equipment_id)
         owner = User.query.get(equipment.owner_id)
         
-        platform_fee = booking.total_cost * PLATFORM_COMMISSION_RATE
-        owner_rental_payout = booking.total_cost - platform_fee  # 90% of rental
+        owner_rental_payout = booking.total_cost
         total_owner_payout = owner_rental_payout + damage_cost  # Add damage charges if any
         
         # Transfer to owner's Stripe Connect account
@@ -247,8 +256,7 @@ def confirm_return():
             metadata={
                 'booking_id': booking_id,
                 'rental_payout': owner_rental_payout,
-                'damage_charge': damage_cost,
-                'platform_fee': platform_fee
+                'damage_charge': damage_cost
             },
             description=f'Payout for Booking #{booking_id}'
         )
@@ -275,16 +283,15 @@ def confirm_return():
             'owner_payout': total_owner_payout,
             'equipment_condition': equipment_condition,
             'breakdown': {
-                'rental_payout_90_percent': owner_rental_payout,
+                'rental_payout': owner_rental_payout,
                 'damage_reimbursement': damage_cost,
                 'total_transferred_to_owner': total_owner_payout,
-                'platform_commission_10_percent': platform_fee,
                 'deposit_refunded_to_renter': refund_amount
             },
             'note': 'Deposit refunded to renter. Your payout has been transferred to your bank account (arrives in 2-7 business days)'
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({
             'error': 'Refund processing error',
             'message': str(e)
@@ -313,16 +320,11 @@ def get_booking_payments(booking_id):
     
     payments = Payment.query.filter_by(booking_id=booking_id).all()
     
-    # Calculate breakdown
-    platform_fee = booking.total_cost * PLATFORM_COMMISSION_RATE
-    owner_payout = booking.total_cost - platform_fee
-    
     return jsonify({
         'payments': [payment.to_dict() for payment in payments],
         'breakdown': {
             'total_rental_cost': booking.total_cost,
-            'platform_commission_10_percent': round(platform_fee, 2),
-            'owner_receives_90_percent': round(owner_payout, 2),
+            'owner_receives': booking.total_cost,
             'deposit_amount': booking.deposit_amount
         }
     }), 200
@@ -350,14 +352,11 @@ def get_my_earnings():
     
     total_revenue = earnings.total_revenue or 0
     total_bookings = earnings.total_bookings or 0
-    platform_fees = total_revenue * PLATFORM_COMMISSION_RATE
-    net_earnings = total_revenue - platform_fees
     
     return jsonify({
         'total_bookings': total_bookings,
         'gross_revenue': round(total_revenue, 2),
-        'platform_fees_10_percent': round(platform_fees, 2),
-        'net_earnings_90_percent': round(net_earnings, 2),
+        'net_earnings': round(total_revenue, 2),
         'stripe_account_connected': user.stripe_onboarding_complete,
         'note': 'Earnings are transferred to your bank account after you confirm equipment return (arrives in 2-7 business days)'
     }), 200

@@ -3,13 +3,14 @@ import sys
 # DON'T CHANGE THIS !!!
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from flask import Flask, send_from_directory, jsonify
+from flask import Flask, send_from_directory, jsonify, request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
 from datetime import timedelta
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from src.models.user import db
 from src.models.equipment import Equipment
@@ -18,6 +19,7 @@ from src.models.payment import Payment
 from src.models.message import Message
 from src.models.identity_verification import IdentityVerification
 from src.models.review import Review
+from src.models.boost_purchase import BoostPurchase
 
 from src.routes.auth import auth_bp
 from src.routes.equipment import equipment_bp
@@ -40,8 +42,22 @@ from src.routes.subscription import subscription_bp
 from src.routes.boost import boost_bp
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'asdf#FGSgvasgf$5$WGT')
-app.config['JWT_SECRET_KEY'] = os.environ.get('JWT_SECRET_KEY', 'jwt-secret-key-change-in-production')
+# Railway's proxy sits in front of the app and sets these headers
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+
+def require_secret(name):
+    """Read a signing key. Only local development (no DATABASE_URL) may go without one."""
+    value = os.environ.get(name)
+    if value:
+        return value
+    if os.environ.get('DATABASE_URL'):
+        raise RuntimeError(f'{name} is not set. Add it to the service variables before starting the server.')
+    return 'local-development-only-not-a-secret'
+
+
+app.config['SECRET_KEY'] = require_secret('SECRET_KEY')
+app.config['JWT_SECRET_KEY'] = require_secret('JWT_SECRET_KEY')
 app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(days=30)
 
 # Enable CORS for all routes
@@ -66,7 +82,8 @@ jwt = JWTManager(app)
 limiter = Limiter(
     app=app,
     key_func=get_remote_address,
-    default_limits=["200 per day", "50 per hour"],
+    # Website traffic arrives through Netlify, so many visitors can share one address
+    default_limits=["300 per minute"],
     storage_uri="memory://"
 )
 
@@ -95,20 +112,6 @@ with app.app_context():
         print(f"Database initialization note: {e}")
         print("Tables may already exist, continuing...")
     
-    # Add location column to equipment table if it doesn't exist
-    try:
-        from sqlalchemy import text
-        with db.engine.connect() as conn:
-            # Check if location column exists
-            result = conn.execute(text("PRAGMA table_info(equipment)"))
-            columns = [row[1] for row in result]
-            if 'location' not in columns:
-                conn.execute(text("ALTER TABLE equipment ADD COLUMN location VARCHAR(255)"))
-                conn.commit()
-                print("Added location column to equipment table")
-    except Exception as e:
-        print(f"Migration note: {e}")
-    
     # Run automatic migrations
     try:
         from src.migrations import run_migrations
@@ -118,10 +121,23 @@ with app.app_context():
 
 # Register API blueprints FIRST (so they take priority)
 app.register_blueprint(auth_bp, url_prefix='/api/auth')
-# Apply rate limiting to auth endpoints
-# Note: Rate limiting is configured but not applied to specific endpoints to avoid startup errors
-# limiter.limit("5 per hour")(auth_bp.view_functions['register'])
-# limiter.limit("10 per minute")(auth_bp.view_functions['login'])
+
+
+def account_key():
+    """Limit sign-in attempts per account, since visitors can share an address"""
+    data = request.get_json(silent=True)
+    email = data.get('email') if isinstance(data, dict) else None
+    return str(email).strip().lower() if email else get_remote_address()
+
+
+for endpoint, limit, key in [
+    ('auth.login', '10 per minute', account_key),
+    ('auth.request_password_reset', '5 per hour', account_key),
+    ('auth.reset_password', '30 per minute', get_remote_address),
+    ('auth.register', '60 per hour', get_remote_address),
+]:
+    app.view_functions[endpoint] = limiter.limit(limit, key_func=key)(app.view_functions[endpoint])
+
 app.register_blueprint(equipment_bp, url_prefix='/api')
 app.register_blueprint(bookings_bp, url_prefix='/api')
 app.register_blueprint(payments_bp, url_prefix='/api')

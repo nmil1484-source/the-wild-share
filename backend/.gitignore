@@ -41,3 +41,5 @@ Thumbs.db
 # Git
 .git/
 src/database/*.db
+
+uploads/

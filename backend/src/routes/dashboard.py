@@ -37,13 +37,13 @@ def get_owner_stats():
     # Get all bookings for owner's equipment
     all_bookings = Booking.query.filter(Booking.equipment_id.in_(equipment_ids)).all()
     
-    # Calculate total earnings (90% of rental cost after platform fee)
+    # Calculate total earnings
     completed_bookings = [b for b in all_bookings if b.status == 'completed']
-    total_earnings = sum(b.total_cost * 0.9 for b in completed_bookings)
+    total_earnings = sum(b.total_cost for b in completed_bookings)
     
     # Calculate pending earnings (confirmed and active bookings)
     pending_bookings = [b for b in all_bookings if b.status in ['confirmed', 'active']]
-    pending_earnings = sum(b.total_cost * 0.9 for b in pending_bookings)
+    pending_earnings = sum(b.total_cost for b in pending_bookings)
     
     # Count active and completed rentals
     active_rentals = len([b for b in all_bookings if b.status == 'active'])
@@ -62,7 +62,7 @@ def get_owner_stats():
     for eq in equipment_list:
         eq_bookings = [b for b in all_bookings if b.equipment_id == eq.id]
         eq_completed = [b for b in eq_bookings if b.status == 'completed']
-        eq_earnings = sum(b.total_cost * 0.9 for b in eq_completed)
+        eq_earnings = sum(b.total_cost for b in eq_completed)
         
         equipment_performance.append({
             'equipment_id': eq.id,
@@ -90,7 +90,7 @@ def get_owner_stats():
             'start_date': booking.start_date.isoformat() if booking.start_date else None,
             'end_date': booking.end_date.isoformat() if booking.end_date else None,
             'total_cost': booking.total_cost,
-            'owner_earnings': round(booking.total_cost * 0.9, 2),
+            'owner_earnings': round(booking.total_cost, 2),
             'status': booking.status,
             'created_at': booking.created_at.isoformat() if booking.created_at else None
         })
@@ -106,7 +106,7 @@ def get_owner_stats():
             b for b in completed_bookings 
             if b.created_at and month_start <= b.created_at.replace(tzinfo=None) <= month_end
         ]
-        month_earnings = sum(b.total_cost * 0.9 for b in month_bookings)
+        month_earnings = sum(b.total_cost for b in month_bookings)
         
         earnings_by_month.append({
             'month': month_start.strftime('%Y-%m'),
@@ -159,7 +159,7 @@ def get_equipment_bookings():
             'renter_name': f"{renter.first_name} {renter.last_name}" if renter else 'Unknown',
             'renter_email': renter.email if renter else None,
             'renter_phone': renter.phone if renter else None,
-            'owner_earnings': round(booking.total_cost * 0.9, 2)
+            'owner_earnings': round(booking.total_cost, 2)
         })
     
     return jsonify(bookings_data), 200

@@ -66,7 +66,7 @@ def create_verification_session():
             'status': verification_session.status
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -120,7 +120,7 @@ def get_verification_status():
                     
                     db.session.commit()
                     
-            except stripe.error.StripeError as e:
+            except stripe.StripeError as e:
                 print(f"Error checking Stripe verification status: {e}")
         
         return jsonify({
@@ -150,7 +150,7 @@ def identity_webhook():
         )
     except ValueError as e:
         return jsonify({'error': 'Invalid payload'}), 400
-    except stripe.error.SignatureVerificationError as e:
+    except stripe.SignatureVerificationError as e:
         return jsonify({'error': 'Invalid signature'}), 400
     
     # Handle the event
