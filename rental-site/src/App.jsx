@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -7,11 +7,12 @@ import { Label } from '@/components/ui/label.jsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.jsx'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
-import { Mountain, Zap, Wifi, Sun, Waves, Tent, ChevronRight, ChevronLeft, Calendar, Shield, Clock, User, LogOut, Plus, Edit, Trash2, Settings, Upload, AlertTriangle, Bike, Backpack, Droplet, FileText, Download, Mail, Send, Star } from 'lucide-react'
+import { Mountain, Zap, Wifi, Sun, Waves, Tent, ChevronRight, ChevronLeft, Calendar, Shield, Clock, User, LogOut, Plus, Edit, Trash2, Settings, Upload, AlertTriangle, Bike, Backpack, Droplet, FileText, Download, Mail, Send, Star, Menu, X } from 'lucide-react'
 import './App.css'
 import { authAPI, equipmentAPI, bookingsAPI, identityAPI, messagesAPI, reviewsAPI } from './lib/api'
 import BookingRequestDialog from './components/BookingRequestDialog'
 import OwnerBookings from './components/OwnerBookings'
+import Messages from './components/Messages'
 import OwnerPayouts from './components/OwnerPayouts'
 import ReportDialog from './components/ReportDialog'
 import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, feeText, money, useRentalFee } from './lib/bookings'
@@ -93,14 +94,12 @@ function App() {
   const [profileImagePreview, setProfileImagePreview] = useState('')
 
   const [selectedEquipment, setSelectedEquipment] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [startConversation, setStartConversation] = useState(null)
   const [unpaidBooking, setUnpaidBooking] = useState(null)
   const [problemBooking, setProblemBooking] = useState(null)
   const fee = useRentalFee()
-  const [conversations, setConversations] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
-  const [selectedConversation, setSelectedConversation] = useState(null)
-  const [conversationMessages, setConversationMessages] = useState([])
-  const [newMessage, setNewMessage] = useState('')
   const [showReviewDialog, setShowReviewDialog] = useState(false)
   const [reviewingBooking, setReviewingBooking] = useState(null)
   const [reviewForm, setReviewForm] = useState({
@@ -230,7 +229,6 @@ function App() {
         loadMyEquipment()
       }
       loadMyBookings()
-      loadMessages()
       loadUnreadCount()
     } catch (error) {
       console.error('Failed to load user:', error)
@@ -260,34 +258,32 @@ function App() {
     }
   }
 
-  const loadMessages = async () => {
-    try {
-      const response = await messagesAPI.getMyMessages();
-      setConversations(Array.isArray(response.data) ? response.data : []);
-    } catch (error) {
-      console.error('Failed to load messages:', error);
-      setConversations([]);
-    }
-  };
-
-  const loadUnreadCount = async () => {
+  const loadUnreadCount = useCallback(async () => {
     try {
       const response = await messagesAPI.getUnreadCount();
       setUnreadCount(response.data.unread_count || 0);
     } catch (error) {
       console.error('Failed to load unread count:', error);
     }
-  };
+  }, []);
 
-  const loadConversationMessages = async (equipmentId) => {
-    try {
-      const response = await messagesAPI.getEquipmentMessages(equipmentId);
-      setConversationMessages(Array.isArray(response.data) ? response.data : []);
-    } catch (error) {
-      console.error('Failed to load conversation messages:', error);
-      setConversationMessages([]);
+  // Keep the unread badge fresh while someone is signed in
+  useEffect(() => {
+    if (!user) return
+    const timer = setInterval(() => { if (!document.hidden) loadUnreadCount() }, 60000)
+    return () => clearInterval(timer)
+  }, [user, loadUnreadCount])
+
+  const openConversation = (equipment, partner) => {
+    if (!user) {
+      setShowAuthDialog(true)
+      return
     }
-  };
+    setStartConversation({
+      equipment_id: equipment.id, equipment_name: equipment.name, partner_id: partner.id, partner_name: partner.name
+    })
+    setCurrentView('messages')
+  }
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
@@ -308,24 +304,6 @@ function App() {
       await loadMyBookings();
     } catch (error) {
       alert(error.response?.data?.error || 'Failed to submit review');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!newMessage.trim() || !selectedConversation) return;
-    
-    setLoading(true);
-    try {
-      await messagesAPI.sendMessage(selectedConversation.equipment_id, newMessage);
-      setNewMessage('');
-      await loadConversationMessages(selectedConversation.equipment_id);
-      await loadMessages();
-      await loadUnreadCount();
-    } catch (error) {
-      alert(error.response?.data?.error || 'Failed to send message');
     } finally {
       setLoading(false);
     }
@@ -829,7 +807,7 @@ function App() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
       {/* Hero Section */}
       <header className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
-        <nav className="container mx-auto px-4 py-6 flex justify-between items-center">
+        <nav className="relative container mx-auto px-4 py-6 flex justify-between items-center">
           <div className="flex items-center gap-2 cursor-pointer" onClick={() => setCurrentView('home')}>
             <Mountain className="h-8 w-8" />
             <h1 className="text-2xl font-bold">The Wild Share</h1>
@@ -837,6 +815,20 @@ function App() {
           <div className="flex gap-4 items-center">
             {user ? (
               <>
+                <button
+                  className="lg:hidden relative p-2 rounded-md hover:bg-white/20"
+                  aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen(!menuOpen)}
+                >
+                  {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+                  {unreadCount > 0 && !menuOpen && <span className="absolute top-1 right-1 bg-red-500 rounded-full h-3 w-3" />}
+                </button>
+                {/* A dropdown on phones, a row on larger screens. Picking anything closes it. */}
+                <div
+                  className={`${menuOpen ? 'flex' : 'hidden'} absolute top-full inset-x-0 z-40 flex-col items-stretch gap-2 p-4 bg-teal-700 shadow-lg lg:static lg:flex lg:flex-row lg:items-center lg:gap-4 lg:p-0 lg:bg-transparent lg:shadow-none`}
+                  onClick={() => setMenuOpen(false)}
+                >
                 <Button variant="ghost" className="text-white hover:bg-white/20" onClick={() => setCurrentView('browse')}>
                   Browse
                 </Button>
@@ -846,7 +838,7 @@ function App() {
                 <Button variant="ghost" className="text-white hover:bg-white/20" onClick={() => setCurrentView('bookings')}>
                   My Bookings
                 </Button>
-                <Button variant="ghost" className="text-white hover:bg-white/20 relative" onClick={() => setCurrentView('messages')}>
+                <Button variant="ghost" className="text-white hover:bg-white/20 relative" onClick={() => { setStartConversation(null); setCurrentView('messages') }}>
                   <Mail className="h-4 w-4 mr-2" />
                   Messages
                   {unreadCount > 0 && (
@@ -861,7 +853,7 @@ function App() {
                   </Button>
                 )}
                 <button 
-                  className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-white/20 transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-2 px-3 py-2 rounded-md hover:bg-white/20 transition-colors cursor-pointer"
                   onClick={() => setCurrentView('profile')}
                 >
                   <User className="h-5 w-5" />
@@ -877,6 +869,7 @@ function App() {
                   <LogOut className="h-4 w-4 mr-2" />
                   Logout
                 </Button>
+                </div>
               </>
             ) : (
               <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
@@ -1304,13 +1297,22 @@ function App() {
                       )}
                     </div>
                   </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full bg-emerald-600 hover:bg-emerald-700" 
-                      onClick={() => handleCreateBooking(item.id)}
-                    >
-                      {user ? 'Request to Book' : 'Sign In to Book'}
-                    </Button>
+                  <CardFooter className="flex-col gap-2">
+                    {item.owner_id === user?.id ? (
+                      <Button variant="outline" className="w-full" onClick={() => setCurrentView('equipment')}>Your Listing</Button>
+                    ) : (
+                      <>
+                        <Button
+                          className="w-full bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => handleCreateBooking(item.id)}
+                        >
+                          {user ? 'Request to Book' : 'Sign In to Book'}
+                        </Button>
+                        <Button variant="outline" className="w-full" onClick={() => openConversation(item, item.owner)}>
+                          Message Owner
+                        </Button>
+                      </>
+                    )}
                   </CardFooter>
                 </Card>
               )
@@ -1343,7 +1345,7 @@ function App() {
             </div>
 
             <OwnerPayouts />
-            <OwnerBookings />
+            <OwnerBookings onMessage={openConversation} />
 
             {/* Info Banner */}
             <Card className="mb-8 border-blue-500 bg-blue-50">
@@ -1835,6 +1837,7 @@ function App() {
                     {booking.status === 'unpaid' && (
                       <Button size="sm" onClick={() => setUnpaidBooking(booking)}>Add Card</Button>
                     )}
+                    <Button variant="outline" size="sm" onClick={() => openConversation(booking.equipment, booking.owner)}>Message Owner</Button>
                     {canReportProblem(booking) && (
                       <Button variant="outline" size="sm" onClick={() => setProblemBooking(booking)}>Report a Problem</Button>
                     )}
@@ -1869,106 +1872,7 @@ function App() {
         )}
 
         {currentView === 'messages' && user && (
-          <div className="max-w-6xl mx-auto">
-            <h2 className="text-3xl font-bold mb-8">Messages</h2>
-            <div className="grid md:grid-cols-3 gap-6">
-              {/* Conversations List */}
-              <div className="md:col-span-1">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Conversations</CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    {conversations.length === 0 ? (
-                      <p className="text-center text-muted-foreground py-8 px-4">No messages yet</p>
-                    ) : (
-                      <div className="divide-y">
-                        {conversations.map((conv) => (
-                          <button
-                            key={`${conv.equipment_id}_${conv.partner_id}`}
-                            onClick={() => {
-                              setSelectedConversation(conv);
-                              loadConversationMessages(conv.equipment_id);
-                            }}
-                            className={`w-full text-left p-4 hover:bg-slate-50 transition-colors ${
-                              selectedConversation?.equipment_id === conv.equipment_id && selectedConversation?.partner_id === conv.partner_id
-                                ? 'bg-emerald-50'
-                                : ''
-                            }`}
-                          >
-                            <div className="flex justify-between items-start mb-1">
-                              <p className="font-semibold text-sm">{conv.partner_name}</p>
-                              {conv.unread_count > 0 && (
-                                <span className="bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                                  {conv.unread_count}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-muted-foreground mb-1">{conv.equipment_name}</p>
-                            <p className="text-xs text-muted-foreground truncate">{conv.last_message}</p>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Message Thread */}
-              <div className="md:col-span-2">
-                <Card className="h-[600px] flex flex-col">
-                  {selectedConversation ? (
-                    <>
-                      <CardHeader>
-                        <CardTitle>{selectedConversation.partner_name}</CardTitle>
-                        <CardDescription>About: {selectedConversation.equipment_name}</CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex-1 overflow-y-auto p-4 space-y-4">
-                        {conversationMessages.map((msg) => (
-                          <div
-                            key={msg.id}
-                            className={`flex ${
-                              msg.sender_id === user.id ? 'justify-end' : 'justify-start'
-                            }`}
-                          >
-                            <div
-                              className={`max-w-[70%] rounded-lg p-3 ${
-                                msg.sender_id === user.id
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-slate-100 text-slate-900'
-                              }`}
-                            >
-                              <p className="text-sm">{msg.message}</p>
-                              <p className="text-xs mt-1 opacity-70">
-                                {new Date(msg.created_at).toLocaleString()}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </CardContent>
-                      <CardFooter>
-                        <form onSubmit={handleSendMessage} className="flex w-full gap-2">
-                          <Input
-                            placeholder="Type your message..."
-                            value={newMessage}
-                            onChange={(e) => setNewMessage(e.target.value)}
-                            disabled={loading}
-                          />
-                          <Button type="submit" disabled={loading || !newMessage.trim()}>
-                            <Send className="h-4 w-4" />
-                          </Button>
-                        </form>
-                      </CardFooter>
-                    </>
-                  ) : (
-                    <div className="flex items-center justify-center h-full">
-                      <p className="text-muted-foreground">Select a conversation to start messaging</p>
-                    </div>
-                  )}
-                </Card>
-              </div>
-            </div>
-          </div>
+          <Messages user={user} start={startConversation} onChange={loadUnreadCount} />
         )}
 
         {currentView === 'profile' && user && (
@@ -2741,7 +2645,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Currently, you'll receive owner contact information after booking. We recommend asking any questions during the pickup coordination. A messaging system is planned for future updates.
+                    Yes. Press "Message Owner" on any listing, and find replies under Messages. We email you when someone writes. Phone numbers and email addresses are hidden until a booking is accepted and paid.
                   </p>
                 </CardContent>
               </Card>

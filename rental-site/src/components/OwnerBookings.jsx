@@ -28,7 +28,7 @@ const payoutNote = (booking) => {
   return booking.paid && booking.owner_payout > 0 ? ` (on ${booking.payout_date})` : ''
 }
 
-export default function OwnerBookings() {
+export default function OwnerBookings({ onMessage }) {
   const [bookings, setBookings] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -84,18 +84,17 @@ export default function OwnerBookings() {
             {booking.problem_status === 'open' && <p className="text-amber-700">The renter reported a problem, so your payout is on hold: {booking.problem_note}</p>}
             {booking.damage_status && <p><strong>Damage report:</strong> {money(booking.damage_amount)}, {DAMAGE_STATUS[booking.damage_status]}</p>}
           </CardContent>
-          {(ACTIONS[booking.status] || canReportDamage(booking)) && (
-            <CardFooter className="flex gap-2 flex-wrap">
-              {(ACTIONS[booking.status] || []).map((action) => (
-                <Button key={action.status} size="sm" variant={action.variant} disabled={busy} onClick={() => update(booking, action)}>
-                  {action.label}
-                </Button>
-              ))}
-              {canReportDamage(booking) && (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setDamaged(booking)}>Report Damage</Button>
-              )}
-            </CardFooter>
-          )}
+          <CardFooter className="flex gap-2 flex-wrap">
+            {(ACTIONS[booking.status] || []).map((action) => (
+              <Button key={action.status} size="sm" variant={action.variant} disabled={busy} onClick={() => update(booking, action)}>
+                {action.label}
+              </Button>
+            ))}
+            <Button size="sm" variant="outline" onClick={() => onMessage(booking.equipment, booking.renter)}>Message Renter</Button>
+            {canReportDamage(booking) && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setDamaged(booking)}>Report Damage</Button>
+            )}
+          </CardFooter>
         </Card>
       ))}
       {damaged && (
