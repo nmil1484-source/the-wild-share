@@ -2,7 +2,8 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.user import db, User
 from src.models.equipment import Equipment
-from sqlalchemy import or_, and_, func
+from datetime import datetime
+from sqlalchemy import or_, and_, case, func
 
 equipment_bp = Blueprint('equipment', __name__)
 
@@ -73,7 +74,9 @@ def get_all_equipment():
     elif sort_by == 'oldest':
         query = query.order_by(Equipment.created_at.asc())
     else:  # newest (default)
-        query = query.order_by(Equipment.created_at.desc())
+        # Listings with an active paid boost come first, and the website labels them
+        boosted_first = case((Equipment.boost_expires_at > datetime.utcnow(), 0), else_=1)
+        query = query.order_by(boosted_first, Equipment.created_at.desc())
     
     # Pagination
     limit = request.args.get('limit', 50, type=int)

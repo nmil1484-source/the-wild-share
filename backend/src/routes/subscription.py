@@ -192,7 +192,7 @@ def create_checkout_session():
             'session_id': checkout_session.id
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
 
 @subscription_bp.route('/success', methods=['POST'])
@@ -236,7 +236,7 @@ def subscription_success():
         else:
             return jsonify({'error': 'Payment not completed'}), 400
             
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
 
 @subscription_bp.route('/cancel', methods=['POST'])
@@ -267,7 +267,7 @@ def cancel_subscription():
             'end_date': user.subscription_end_date.isoformat() if user.subscription_end_date else None
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
 
 @subscription_bp.route('/reactivate', methods=['POST'])
@@ -298,7 +298,7 @@ def reactivate_subscription():
             'status': user.subscription_status
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
 
 @subscription_bp.route('/portal', methods=['GET'])
@@ -324,7 +324,7 @@ def customer_portal():
             'portal_url': portal_session.url
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
 
 @subscription_bp.route('/webhook', methods=['POST'])
@@ -340,7 +340,7 @@ def stripe_webhook():
         )
     except ValueError:
         return jsonify({'error': 'Invalid payload'}), 400
-    except stripe.error.SignatureVerificationError:
+    except stripe.SignatureVerificationError:
         return jsonify({'error': 'Invalid signature'}), 400
     
     # Handle the event

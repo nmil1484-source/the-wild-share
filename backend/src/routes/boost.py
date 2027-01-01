@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.user import User, db
 from src.models.equipment import Equipment
+from src.models.boost_purchase import BoostPurchase
 from datetime import datetime, timedelta
 import stripe
 import os
@@ -31,7 +32,7 @@ BOOST_PRICING = {
         'name': 'Homepage Featured',
         'price': 19.99,
         'duration_days': 7,
-        'description': 'Feature your listing on the homepage carousel for 7 days',
+        'description': 'Feature your listing first on the homepage for 7 days',
         'price_id': 'price_homepage_featured'  # Replace with actual Stripe Price ID
     }
 }
@@ -114,58 +115,81 @@ def purchase_boost():
             'session_id': checkout_session.id
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
+
+def apply_boost(session):
+    """
+    Activate the boost a paid checkout bought and return the listing, or None if it doesn't apply.
+    
+    The success page and the webhook both call this, so each checkout counts only once.
+    """
+    metadata = session.metadata or {}
+    boost_info = BOOST_PRICING.get(metadata.get('boost_type'))
+    if session.payment_status != 'paid' or not boost_info:
+        return None
+    
+    equipment = db.session.get(Equipment, int(metadata['equipment_id']), with_for_update=True)
+    if not equipment:
+        return None
+    
+    if BoostPurchase.query.filter_by(stripe_session_id=session.id).first():
+        return equipment
+    
+    db.session.add(BoostPurchase(
+        stripe_session_id=session.id,
+        equipment_id=equipment.id,
+        boost_type=metadata['boost_type']
+    ))
+    
+    # Buying again before the last boost ends adds to the time left
+    now = datetime.utcnow()
+    duration = timedelta(days=boost_info['duration_days'])
+    if metadata['boost_type'] == 'homepage_featured':
+        equipment.is_homepage_featured = True
+        equipment.homepage_featured_expires_at = max(equipment.homepage_featured_expires_at or now, now) + duration
+    else:
+        equipment.is_boosted = True
+        equipment.boost_expires_at = max(equipment.boost_expires_at or now, now) + duration
+    
+    equipment.total_boosts_purchased = (equipment.total_boosts_purchased or 0) + 1
+    db.session.commit()
+    return equipment
 
 @boost_bp.route('/success', methods=['POST'])
 @jwt_required()
 def boost_success():
-    """Handle successful boost purchase"""
-    user_id = int(get_jwt_identity())
-    user = User.query.get(user_id)
-    
-    if not user:
-        return jsonify({'error': 'User not found'}), 404
-    
-    data = request.get_json()
-    session_id = data.get('session_id')
+    """Activate a boost when the buyer returns from Stripe"""
+    session_id = request.get_json().get('session_id')
+    if not session_id:
+        return jsonify({'error': 'session_id is required'}), 400
     
     try:
-        # Retrieve the checkout session
         session = stripe.checkout.Session.retrieve(session_id)
-        
-        if session.payment_status == 'paid':
-            equipment_id = int(session.metadata.get('equipment_id'))
-            boost_type = session.metadata.get('boost_type')
-            
-            equipment = Equipment.query.get(equipment_id)
-            if not equipment:
-                return jsonify({'error': 'Equipment not found'}), 404
-            
-            boost_info = BOOST_PRICING[boost_type]
-            duration_days = boost_info['duration_days']
-            
-            # Apply the boost
-            if boost_type == 'homepage_featured':
-                equipment.is_homepage_featured = True
-                equipment.homepage_featured_expires_at = datetime.utcnow() + timedelta(days=duration_days)
-            else:
-                equipment.is_boosted = True
-                equipment.boost_expires_at = datetime.utcnow() + timedelta(days=duration_days)
-            
-            equipment.total_boosts_purchased += 1
-            db.session.commit()
-            
-            return jsonify({
-                'message': 'Boost activated successfully',
-                'equipment': equipment.to_dict(),
-                'expires_at': equipment.boost_expires_at.isoformat() if equipment.boost_expires_at else equipment.homepage_featured_expires_at.isoformat()
-            }), 200
-        else:
-            return jsonify({'error': 'Payment not completed'}), 400
-            
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({'error': str(e)}), 400
+    
+    metadata = session.metadata or {}
+    if metadata.get('user_id') != get_jwt_identity():
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    if session.payment_status != 'paid':
+        return jsonify({'error': 'Payment not completed'}), 400
+    
+    equipment = apply_boost(session)
+    if not equipment:
+        return jsonify({'error': 'Equipment not found'}), 404
+    
+    if metadata.get('boost_type') == 'homepage_featured':
+        expires_at = equipment.homepage_featured_expires_at
+    else:
+        expires_at = equipment.boost_expires_at
+    
+    return jsonify({
+        'message': 'Boost activated successfully',
+        'equipment': equipment.to_dict(),
+        'expires_at': expires_at.isoformat()
+    }), 200
 
 @boost_bp.route('/status/<int:equipment_id>', methods=['GET'])
 def get_boost_status(equipment_id):
@@ -208,32 +232,12 @@ def boost_webhook():
         )
     except ValueError:
         return jsonify({'error': 'Invalid payload'}), 400
-    except stripe.error.SignatureVerificationError:
+    except stripe.SignatureVerificationError:
         return jsonify({'error': 'Invalid signature'}), 400
     
     # Handle the event
     if event['type'] == 'checkout.session.completed':
-        session = event['data']['object']
-        
-        if session.payment_status == 'paid' and session.metadata:
-            equipment_id = int(session.metadata.get('equipment_id'))
-            boost_type = session.metadata.get('boost_type')
-            
-            equipment = Equipment.query.get(equipment_id)
-            if equipment and boost_type in BOOST_PRICING:
-                boost_info = BOOST_PRICING[boost_type]
-                duration_days = boost_info['duration_days']
-                
-                # Apply the boost
-                if boost_type == 'homepage_featured':
-                    equipment.is_homepage_featured = True
-                    equipment.homepage_featured_expires_at = datetime.utcnow() + timedelta(days=duration_days)
-                else:
-                    equipment.is_boosted = True
-                    equipment.boost_expires_at = datetime.utcnow() + timedelta(days=duration_days)
-                
-                equipment.total_boosts_purchased += 1
-                db.session.commit()
+        apply_boost(event['data']['object'])
     
     return jsonify({'status': 'success'}), 200
 

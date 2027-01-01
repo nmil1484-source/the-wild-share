@@ -171,3 +171,76 @@ def test_login_attempts_are_limited_per_account(app, client):
         assert login('someone-else@example.test') == 401
     finally:
         limiter.enabled = False
+
+
+def test_paid_boost_counts_once_and_moves_listing_up(client, signup, monkeypatch):
+    import stripe
+    owner, other = signup('owner'), signup('other')
+    boosted, newer = post_item(client, owner), post_item(client, other)
+    session = SimpleNamespace(id=f'cs_{boosted}', payment_status='unpaid', metadata={
+        'user_id': str(owner.id), 'equipment_id': str(boosted), 'boost_type': 'boost_7_days'})
+    monkeypatch.setattr(stripe.checkout.Session, 'retrieve', lambda _id: session)
+
+    def finish(who):
+        return client.post('/api/boost/success', json={'session_id': session.id}, headers=who.headers)
+
+    assert finish(owner).status_code == 400
+    session.payment_status = 'paid'
+    assert finish(other).status_code == 403
+    first, second = finish(owner), finish(owner)
+    assert first.status_code == second.status_code == 200
+    assert first.get_json()['expires_at'] == second.get_json()['expires_at']
+    items = client.get('/api/equipment').get_json()['equipment']
+    order = [i['id'] for i in items]
+    assert order.index(boosted) < order.index(newer)
+    assert items[order.index(boosted)]['is_boosted'] is True
+
+
+def test_boost_purchase_sends_owner_to_stripe(client, signup, monkeypatch):
+    import stripe
+    owner = signup('owner')
+    sent = {}
+    monkeypatch.setattr(stripe.Customer, 'create', lambda **kw: SimpleNamespace(id='cus_1'))
+    monkeypatch.setattr(stripe.checkout.Session, 'create', lambda **kw: sent.update(kw) or SimpleNamespace(
+        id='cs_1', url='https://checkout.stripe.test/x'))
+    r = client.post('/api/boost/purchase', headers=owner.headers,
+                    json={'equipment_id': post_item(client, owner), 'boost_type': 'boost_7_days'})
+    assert r.get_json()['checkout_url'] == 'https://checkout.stripe.test/x'
+    assert sent['line_items'][0]['price_data']['unit_amount'] == 299
+
+    def fail(**kw):
+        raise stripe.StripeError('down')
+    monkeypatch.setattr(stripe.checkout.Session, 'create', fail)
+    r = client.post('/api/boost/purchase', headers=owner.headers,
+                    json={'equipment_id': post_item(client, owner), 'boost_type': 'boost_7_days'})
+    assert r.status_code == 400
+
+
+def test_signed_webhook_activates_a_boost_once(client, signup, monkeypatch):
+    import hashlib
+    import hmac
+    import json
+    import time
+    owner = signup('owner')
+    item = post_item(client, owner)
+    monkeypatch.setenv('STRIPE_WEBHOOK_SECRET', 'whsec_test')
+    body = json.dumps({'id': 'evt_1', 'object': 'event', 'type': 'checkout.session.completed', 'data': {'object': {
+        'id': f'cs_hook_{item}', 'object': 'checkout.session', 'payment_status': 'paid',
+        'metadata': {'user_id': str(owner.id), 'equipment_id': str(item), 'boost_type': 'homepage_featured'}}}})
+
+    def send(secret):
+        now = int(time.time())
+        signature = hmac.new(secret.encode(), f'{now}.{body}'.encode(), hashlib.sha256).hexdigest()
+        return client.post('/api/boost/webhook', data=body,
+                           headers={'Stripe-Signature': f't={now},v1={signature}'}).status_code
+
+    def listing():
+        return client.get(f'/api/equipment/{item}').get_json()
+
+    assert send('wrong') == 400
+    assert listing()['is_homepage_featured'] is False
+    assert send('whsec_test') == 200
+    first = listing()
+    assert first['is_homepage_featured'] is True
+    assert send('whsec_test') == 200
+    assert listing()['homepage_featured_expires_at'] == first['homepage_featured_expires_at']

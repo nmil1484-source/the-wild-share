@@ -114,7 +114,7 @@ def send_new_booking_notification_email(booking, equipment, renter, owner):
                     <p><strong>Equipment:</strong> {equipment.name}</p>
                     <p><strong>Dates:</strong> {booking.start_date} to {booking.end_date}</p>
                     <p><strong>Duration:</strong> {booking.total_days} days</p>
-                    <p><strong>Your Earnings:</strong> ${booking.total_cost * 0.9:.2f} (after 10% platform fee)</p>
+                    <p><strong>Your Earnings:</strong> ${booking.total_cost:.2f}</p>
                     <p><strong>Booking ID:</strong> #{booking.id}</p>
                 </div>
                 

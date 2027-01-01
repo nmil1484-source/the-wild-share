@@ -42,6 +42,8 @@ class Equipment(db.Model):
         return f'<Equipment {self.name}>'
 
     def to_dict(self, include_full_owner=False):
+        now = datetime.utcnow()
+        
         # Public owner info (safe to show on listings)
         owner_info = None
         if self.owner:
@@ -75,9 +77,10 @@ class Equipment(db.Model):
             'location': self.location,
             'security_deposit': self.security_deposit,
             'is_available': self.is_available,
-            'is_boosted': self.is_boosted,
+            'is_boosted': bool(self.is_boosted and self.boost_expires_at and self.boost_expires_at > now),
             'boost_expires_at': self.boost_expires_at.isoformat() if self.boost_expires_at else None,
-            'is_homepage_featured': self.is_homepage_featured,
+            'is_homepage_featured': bool(self.is_homepage_featured and self.homepage_featured_expires_at
+                                         and self.homepage_featured_expires_at > now),
             'homepage_featured_expires_at': self.homepage_featured_expires_at.isoformat() if self.homepage_featured_expires_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'owner': owner_info

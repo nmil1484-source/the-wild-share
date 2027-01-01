@@ -729,7 +729,8 @@ function App() {
       if (response.ok) {
         alert(`🎉 Boost activated successfully! Your equipment will be featured until ${new Date(data.expires_at).toLocaleDateString()}`)
         setCurrentView('equipment')
-        fetchMyEquipment() // Refresh equipment list
+        loadMyEquipment()
+        loadEquipment()
       } else {
         alert(data.error || 'Failed to activate boost')
       }
@@ -1093,7 +1094,7 @@ function App() {
                   </Button>
                 </div>
                 <div className="grid md:grid-cols-3 gap-6">
-                  {equipment.slice(0, 6).map((item) => {
+                  {[...equipment].sort((a, b) => b.is_homepage_featured - a.is_homepage_featured).slice(0, 6).map((item) => {
                     const images = item.image_urls && item.image_urls.length > 0 ? item.image_urls : (item.image_url ? [item.image_url] : [])
                     return (
                       <Card key={item.id} className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer" onClick={() => { setCurrentView('browse'); }}>
@@ -1104,6 +1105,9 @@ function App() {
                             <div className="w-full h-full flex items-center justify-center">
                               <Mountain className="h-16 w-16 text-slate-400" />
                             </div>
+                          )}
+                          {(item.is_homepage_featured || item.is_boosted) && (
+                            <Badge className="absolute top-2 left-2 bg-amber-500 text-black">Promoted</Badge>
                           )}
                           <Badge className="absolute top-2 right-2 bg-emerald-600">
                             {categories.find(c => c.id === item.category)?.name}
@@ -1238,6 +1242,9 @@ function App() {
                       <div className="w-full h-full flex items-center justify-center">
                         <Mountain className="h-16 w-16 text-slate-400" />
                       </div>
+                    )}
+                    {item.is_boosted && (
+                      <Badge className="absolute top-2 left-2 bg-amber-500 text-black">Promoted</Badge>
                     )}
                     <Badge className="absolute top-2 right-2 bg-emerald-600">
                       {categories.find(c => c.id === item.category)?.name}

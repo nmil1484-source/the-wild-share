@@ -48,7 +48,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
       bgColor: 'bg-purple-50',
       borderColor: 'border-purple-500',
       features: [
-        'Featured on homepage carousel',
+        'First on the homepage for 7 days, labeled Promoted',
         'Maximum exposure to all visitors',
         'Premium placement for 7 days',
         'Best for unique/premium items',
@@ -351,7 +351,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
               </CardHeader>
               <CardContent>
                 <p className="text-gray-600">
-                  Boosted listings appear at the top of search results and get 3-5x more views on average. 
+                  Boosted listings appear at the top of search results with a Promoted label. 
                   Homepage featured listings get even more exposure, appearing on the homepage to all visitors.
                 </p>
               </CardContent>

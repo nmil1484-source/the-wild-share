@@ -63,7 +63,6 @@ def download_rental_agreement(booking_id):
     total_paid = total_cost + deposit_amount
     
     # Prepare template data
-    platform_fee = total_cost * 0.10  # 10% platform fee
     data = {
         'booking_date': datetime.now().strftime('%B %d, %Y'),
         'owner_name': owner.name,
@@ -82,10 +81,9 @@ def download_rental_agreement(booking_id):
         'rental_days': rental_days,
         'daily_price': f'{equipment.daily_price:.2f}',
         'subtotal': f'{total_cost:.2f}',
-        'platform_fee': f'{platform_fee:.2f}',
-        'total_cost': f'{total_cost + platform_fee:.2f}',
+        'total_cost': f'{total_cost:.2f}',
         'deposit_amount': f'{deposit_amount:.2f}',
-        'total_charged': f'{total_paid + platform_fee:.2f}',
+        'total_charged': f'{total_paid:.2f}',
         'booking_id': booking.id,
         'payment_date': datetime.now().strftime('%B %d, %Y at %I:%M %p'),
         'pickup_location': equipment.location or 'See equipment listing',

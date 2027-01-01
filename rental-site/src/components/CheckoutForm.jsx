@@ -72,8 +72,6 @@ export default function CheckoutForm({ booking, onSuccess, onCancel }) {
   }
 
   const totalAmount = booking.rentalCost + booking.depositAmount
-  const platformFee = booking.platformFee
-  const ownerReceives = booking.rentalCost - platformFee
 
   return (
     <Card className="w-full max-w-2xl mx-auto">
@@ -111,14 +109,6 @@ export default function CheckoutForm({ booking, onSuccess, onCancel }) {
             <div className="flex justify-between">
               <span>Rental Cost:</span>
               <span className="font-medium">${booking.rentalCost.toFixed(2)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Platform Fee (10%):</span>
-              <span className="text-muted-foreground">${platformFee.toFixed(2)}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Owner Receives (90%):</span>
-              <span className="text-muted-foreground">${ownerReceives.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
               <span>Security Deposit (50%):</span>

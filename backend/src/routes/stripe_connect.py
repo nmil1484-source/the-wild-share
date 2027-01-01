@@ -8,8 +8,6 @@ stripe_connect_bp = Blueprint('stripe_connect', __name__)
 
 stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', 'sk_test_placeholder')
 
-PLATFORM_COMMISSION_RATE = 0.12  # 12% commission
-
 @stripe_connect_bp.route('/create-connect-account', methods=['POST'])
 @jwt_required()
 def create_connect_account():
@@ -58,7 +56,7 @@ def create_connect_account():
             'account_id': account.id
         }), 201
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({
             'error': 'Failed to create Connect account',
             'message': str(e)
@@ -94,7 +92,7 @@ def create_onboarding_link():
             'onboarding_url': account_link.url
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({
             'error': 'Failed to create onboarding link',
             'message': str(e)
@@ -137,7 +135,7 @@ def check_onboarding_status():
             'details_submitted': details_submitted
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({
             'error': 'Failed to check onboarding status',
             'message': str(e)
@@ -203,7 +201,7 @@ def onboard():
         from flask import redirect
         return redirect(account_link.url)
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({
             'error': 'Failed to start onboarding',
             'message': str(e)
@@ -227,7 +225,7 @@ def create_dashboard_link():
             'dashboard_url': login_link.url
         }), 200
         
-    except stripe.error.StripeError as e:
+    except stripe.StripeError as e:
         return jsonify({
             'error': 'Failed to create dashboard link',
             'message': str(e)

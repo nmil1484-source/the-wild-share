@@ -19,6 +19,7 @@ from src.models.payment import Payment
 from src.models.message import Message
 from src.models.identity_verification import IdentityVerification
 from src.models.review import Review
+from src.models.boost_purchase import BoostPurchase
 
 from src.routes.auth import auth_bp
 from src.routes.equipment import equipment_bp
