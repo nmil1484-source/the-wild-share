@@ -12,6 +12,10 @@ const topics = (fee) => [
       'Search for what you need, and pick your pickup and return dates on the listing\'s calendar. You see the full price before you send anything.',
       'Add a card and send your request. The owner has 6 days to answer. Once they accept, you get their contact details and the pickup address.',
     ]],
+    ['How do I find gear near me?', [
+      'On Browse, type a city or ZIP code, or press the button beside it to use your location. We include places within 25 miles, and you can change that. Press "Map" to see prices on a map.',
+      'The map shows the town an item is in. You get the exact address once the owner accepts.',
+    ]],
     ['When am I charged?', [
       'Your card is put on hold when you send a request, and charged only if the owner accepts. If they decline or do not answer, the hold is released. Your bank may take a few days to show it.',
     ]],

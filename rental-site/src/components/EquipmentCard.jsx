@@ -32,7 +32,7 @@ export default function EquipmentCard({ item, dates, onOpen }) {
           <Rating value={item.average_rating} />
         </div>
         <CardDescription className="line-clamp-2">{item.description}</CardDescription>
-        {item.location && <p className="text-sm text-muted-foreground">📍 {item.location}</p>}
+        {item.location && <p className="text-sm text-muted-foreground">📍 {item.location}{item.miles_away > 0 && `, ${item.miles_away} ${item.miles_away === 1 ? 'mile' : 'miles'} away`}</p>}
       </CardHeader>
       <CardFooter className="mt-auto flex justify-between items-center gap-2">
         <span><span className="text-lg font-bold text-emerald-600">${item.daily_price}</span><span className="text-sm text-muted-foreground"> / day</span></span>

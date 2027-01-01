@@ -1,15 +1,18 @@
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
-import { SlidersHorizontal } from 'lucide-react'
+import { List, LocateFixed, Map as MapIcon, SlidersHorizontal } from 'lucide-react'
 import EquipmentCard from './EquipmentCard'
-import { equipmentAPI } from '../lib/api'
+import PlaceInput from './PlaceInput'
+import { equipmentAPI, placesAPI } from '../lib/api'
 import { errorText } from '../lib/bookings'
 import { categories } from '../lib/categories'
 
+const MapView = lazy(() => import('./MapView'))
+
 const PAGE = 24
-const EMPTY = { search: '', location: '', category: '', min_price: '', max_price: '', start_date: '', end_date: '', sort_by: '' }
+const EMPTY = { search: '', location: '', within: '', category: '', min_price: '', max_price: '', start_date: '', end_date: '', sort_by: '', view: '' }
 const SELECT = 'w-full h-9 px-3 border border-input rounded-md bg-white text-sm'
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
@@ -25,12 +28,15 @@ export default function BrowsePage({ onOpen }) {
   const [filters, setFilters] = useState(fromAddress)
   const [results, setResults] = useState({ items: null, total: 0 })
   const [problem, setProblem] = useState(null)
+  const [picked, setPicked] = useState(null) // { key, items } of a town on the map
+  const [locating, setLocating] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
 
   const active = filled(filters)
   const query = new URLSearchParams(active).toString()
-  const filterCount = Object.keys(active).filter((name) => name !== 'sort_by').length
+  const filterCount = Object.keys(active).filter((name) => !['sort_by', 'view', 'within'].includes(name)).length
+  const onMap = filters.view === 'map'
   // Half a date range is not a search yet
   const ready = Boolean(filters.start_date) === Boolean(filters.end_date)
   const request = ready ? query : null
@@ -44,10 +50,14 @@ export default function BrowsePage({ onOpen }) {
     let current = true
     // Wait for a pause in typing
     const timer = setTimeout(() => {
-      equipmentAPI.search({ ...Object.fromEntries(new URLSearchParams(request)), limit: PAGE })
+      const search = Object.fromEntries(new URLSearchParams(request))
+      const asMap = search.view === 'map'
+      const answer = asMap ? equipmentAPI.searchMap(search) : equipmentAPI.search({ ...search, limit: PAGE })
+      answer
         .then(({ data }) => {
           if (!current) return
-          setResults({ items: data.equipment, total: data.total_count, request })
+          setResults({ items: data.equipment, total: data.total_count, near: asMap ? Boolean(data.center) : data.near, center: data.center, asMap, request })
+          setPicked(null)
           setProblem(null)
         })
         .catch((err) => { if (current) setProblem(errorText(err, 'We could not load the listings. Please try again.')) })
@@ -79,6 +89,23 @@ export default function BrowsePage({ onOpen }) {
   }
   const dates = filters.start_date && filters.end_date ? { start: filters.start_date, end: filters.end_date } : null
   const { items, total } = results
+  const clear = () => setFilters({ ...EMPTY, view: filters.view })
+
+  const findMe = () => {
+    const failed = () => { setLocating(false); setProblem('We could not find your location. Type your city instead.') }
+    if (!navigator.geolocation) return failed()
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      try {
+        // About a kilometer is enough to name the town, so the exact spot stays on this device
+        const { data } = await placesAPI.nearest(coords.latitude.toFixed(2), coords.longitude.toFixed(2))
+        if (!data.places[0]) return failed()
+        setFilters((now) => ({ ...now, location: data.places[0], sort_by: 'distance' }))
+        setProblem(null)
+        setLocating(false)
+      } catch { failed() }
+    }, failed, { timeout: 10000, maximumAge: 600000 })
+  }
 
   return (
     <>
@@ -92,7 +119,13 @@ export default function BrowsePage({ onOpen }) {
           </div>
           <div>
             <Label htmlFor="place">Where</Label>
-            <Input id="place" type="search" className="bg-white" placeholder="City or state" value={filters.location} onChange={set('location')} />
+            <div className="flex gap-2">
+              <PlaceInput id="place" type="search" className="bg-white" placeholder="City, state or ZIP" value={filters.location}
+                onChange={(location) => setFilters({ ...filters, location, ...(location ? {} : { within: '', sort_by: filters.sort_by === 'distance' ? '' : filters.sort_by }) })} />
+              <Button type="button" variant="outline" size="icon" aria-label="Use my location" title="Use my location" className="shrink-0" disabled={locating} onClick={findMe}>
+                <LocateFixed className={`h-4 w-4 ${locating ? 'animate-pulse' : ''}`} />
+              </Button>
+            </div>
           </div>
           <div className={`${moreOpen ? '' : 'hidden'} sm:block`}>
             <Label htmlFor="from">Pickup</Label>
@@ -126,24 +159,60 @@ export default function BrowsePage({ onOpen }) {
               <option value="price_asc">Price, low to high</option>
               <option value="price_desc">Price, high to low</option>
               <option value="rating">Best rated</option>
+              {(results.near || filters.sort_by === 'distance') && <option value="distance">Closest first</option>}
             </select>
           </div>
+          {filters.location && results.near && (
+            <div>
+              <Label htmlFor="within">Distance</Label>
+              <select id="within" className={SELECT} value={filters.within} onChange={set('within')}>
+                <option value="0">Only this place</option>
+                <option value="10">Within 10 miles</option>
+                <option value="">Within 25 miles</option>
+                <option value="50">Within 50 miles</option>
+                <option value="100">Within 100 miles</option>
+              </select>
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <Button variant="outline" className="sm:hidden flex-1" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
               <SlidersHorizontal className="h-4 w-4 mr-2" />{moreOpen ? 'Fewer filters' : 'More filters'}
             </Button>
-            {filterCount > 0 && <Button variant="ghost" onClick={() => setFilters(EMPTY)}>Clear {filterCount === 1 ? 'filter' : `${filterCount} filters`}</Button>}
+            {filterCount > 0 && <Button variant="ghost" onClick={clear}>Clear {filterCount === 1 ? 'filter' : `${filterCount} filters`}</Button>}
           </div>
         </div>
-        <p className="text-sm text-muted-foreground" aria-live="polite">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-muted-foreground" aria-live="polite">
           {!ready ? 'Choose both a pickup and a return date to see what is free.'
             : items && `${total} ${total === 1 ? 'item' : 'items'}${dates ? ' free on your dates' : ''}`}
+          {onMap && results.asMap && items.length < total && ` (${items.length} on the map)`}
         </p>
+          <div role="group" aria-label="Show results as" className="flex shrink-0 rounded-md border bg-white p-0.5">
+            {[['', 'List', <List key="icon" />], ['map', 'Map', <MapIcon key="icon" />]].map(([view, name, icon]) => (
+              <Button key={name} type="button" size="sm" variant={filters.view === view ? 'default' : 'ghost'} aria-pressed={filters.view === view} onClick={() => setFilters({ ...filters, view })}>
+                {icon}{name}
+              </Button>
+            ))}
+          </div>
+        </div>
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       </div>
 
       {!items && !problem && <p className="text-center py-12 text-muted-foreground">Loading...</p>}
-      {items && (
+      {onMap && items && results.asMap && (
+        <Suspense fallback={<p className="text-center py-12 text-muted-foreground">Loading the map...</p>}>
+          <MapView items={items} center={results.center} selected={picked?.key} onSelect={(key, group) => setPicked({ key, items: group })} />
+          <p className="my-4 text-sm text-muted-foreground" aria-live="polite">
+            {picked ? `${picked.items.length} ${picked.items.length === 1 ? 'item' : 'items'} in ${picked.items[0].location}` : 'Choose a price to see the item. Points show the town, not the address.'}
+          </p>
+          {picked && (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {picked.items.map((item) => <EquipmentCard key={item.id} item={item} dates={dates} onOpen={onOpen} />)}
+            </div>
+          )}
+        </Suspense>
+      )}
+      {!onMap && items && !results.asMap && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {items.map((item) => <EquipmentCard key={item.id} item={item} dates={dates} onOpen={onOpen} />)}
         </div>
@@ -153,10 +222,10 @@ export default function BrowsePage({ onOpen }) {
           <p className="text-muted-foreground">
             {filterCount > 0 ? 'Nothing matches your search. Try fewer filters or a nearby city.' : 'No equipment is listed yet.'}
           </p>
-          {filterCount > 0 && <Button variant="outline" onClick={() => setFilters(EMPTY)}>Clear Filters</Button>}
+          {filterCount > 0 && <Button variant="outline" onClick={clear}>Clear Filters</Button>}
         </div>
       )}
-      {items && items.length < total && !results.done && (
+      {!onMap && items && !results.asMap && items.length < total && !results.done && (
         <div className="text-center mt-8">
           <Button variant="outline" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading...' : 'Show More'}</Button>
         </div>
