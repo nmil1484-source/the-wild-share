@@ -1,12 +1,48 @@
-from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity
-import stripe
+"""
+Connecting an owner's bank account, so they can be paid.
+
+Uses Stripe's Accounts v2. Owners only receive transfers, so they are set up as recipients and
+never asked for what Stripe needs from people who take card payments themselves.
+"""
 import os
-from src.models.user import db, User
+
+import stripe
+from flask import Blueprint, jsonify
+from flask_jwt_extended import get_jwt_identity, jwt_required
+
+from src.models.user import User, db
 
 stripe_connect_bp = Blueprint('stripe_connect', __name__)
 
-stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', 'sk_test_placeholder')
+# These calls are newer than the installed library, so they name their own version
+API_VERSION = '2026-12-16.endive'
+
+
+def accounts_api(method, path, **params):
+    """One Accounts v2 call. Raises stripe.StripeError like the rest of the library."""
+    client = stripe.StripeClient(os.environ.get('STRIPE_SECRET_KEY') or 'sk_test_placeholder', stripe_version=API_VERSION)
+    response = client.raw_request(method, f'/v2/core/{path}', **params)
+    return response.data
+
+
+def frontend_url():
+    return os.environ.get('FRONTEND_URL', 'https://thewildshare.com')
+
+
+def stripe_problem(error, message):
+    db.session.rollback()
+    print(f'Stripe account error: {error}')
+    return jsonify({'error': message}), 502
+
+
+def can_be_paid(account):
+    """Stripe lets us transfer money to this account"""
+    try:
+        status = account['configuration']['recipient']['capabilities']['stripe_balance']['stripe_transfers']['status']
+    except (KeyError, TypeError):
+        return False
+    return status == 'active'
+
 
 @stripe_connect_bp.route('/create-onboarding-link', methods=['POST'])
 @jwt_required()
@@ -20,103 +56,68 @@ def create_onboarding_link():
     if user.user_type not in ['owner', 'both']:
         return jsonify({'error': 'Only equipment owners can receive payouts'}), 403
     
-    frontend_url = os.environ.get('FRONTEND_URL', 'https://thewildshare.com')
-    
     try:
         if not user.stripe_account_id:
-            account = stripe.Account.create(
-                type='express',
-                country='US',
-                email=user.email,
-                capabilities={
-                    'card_payments': {'requested': True},
-                    'transfers': {'requested': True},
-                },
-                business_type='individual',
-                business_profile={'product_description': 'Outdoor equipment rental'}
+            account = accounts_api(
+                'post', 'accounts',
+                contact_email=user.email,
+                display_name=f'{user.first_name} {user.last_name}',
+                identity={'country': 'US', 'entity_type': 'individual'},
+                dashboard='express',
+                # The site pays Stripe's fees and covers an owner's negative balance
+                defaults={'responsibilities': {'fees_collector': 'application', 'losses_collector': 'application'}},
+                configuration={'recipient': {'capabilities': {'stripe_balance': {'stripe_transfers': {'requested': True}}}}},
             )
-            user.stripe_account_id = account.id
+            user.stripe_account_id = account['id']
         db.session.commit()
         
-        account_link = stripe.AccountLink.create(
-            account=user.stripe_account_id,
-            refresh_url=f'{frontend_url}/?payouts=retry',
-            return_url=f'{frontend_url}/?payouts=done',
-            type='account_onboarding',
-        )
+        link = accounts_api('post', 'account_links', account=user.stripe_account_id, use_case={
+            'type': 'account_onboarding',
+            'account_onboarding': {
+                'refresh_url': f'{frontend_url()}/?payouts=retry',
+                'return_url': f'{frontend_url()}/?payouts=done',
+            },
+        })
     except stripe.StripeError as e:
-        db.session.rollback()
-        return jsonify({
-            'error': 'We could not open the bank setup page. Please try again.',
-            'message': str(e)
-        }), 502
+        return stripe_problem(e, 'We could not open the bank setup page. Please try again.')
     
-    return jsonify({'onboarding_url': account_link.url}), 200
+    return jsonify({'onboarding_url': link['url']}), 200
+
 
 @stripe_connect_bp.route('/check-onboarding-status', methods=['GET'])
 @jwt_required()
 def check_onboarding_status():
-    """Check if owner has completed Stripe onboarding"""
-    user_id = int(get_jwt_identity())
-    user = User.query.get(user_id)
+    """Ask Stripe whether the owner can be paid, and remember the answer"""
+    user = db.session.get(User, int(get_jwt_identity()))
     
     if not user or not user.stripe_account_id:
-        return jsonify({
-            'onboarding_complete': False,
-            'has_account': False
-        }), 200
+        return jsonify({'onboarding_complete': False, 'has_account': False}), 200
     
     try:
-        # Retrieve account details from Stripe
-        account = stripe.Account.retrieve(user.stripe_account_id)
-        
-        # Check if charges and payouts are enabled
-        charges_enabled = account.charges_enabled
-        payouts_enabled = account.payouts_enabled
-        details_submitted = account.details_submitted
-        
-        onboarding_complete = charges_enabled and payouts_enabled and details_submitted
-        
-        # Update user record
-        if onboarding_complete != user.stripe_onboarding_complete:
-            user.stripe_onboarding_complete = onboarding_complete
-            db.session.commit()
-        
-        return jsonify({
-            'onboarding_complete': onboarding_complete,
-            'has_account': True,
-            'charges_enabled': charges_enabled,
-            'payouts_enabled': payouts_enabled,
-            'details_submitted': details_submitted
-        }), 200
-        
+        account = accounts_api('get', f'accounts/{user.stripe_account_id}?include[0]=configuration.recipient')
     except stripe.StripeError as e:
-        return jsonify({
-            'error': 'Failed to check onboarding status',
-            'message': str(e)
-        }), 500
+        return stripe_problem(e, 'We could not check your payouts. Please try again.')
+    
+    user.stripe_onboarding_complete = can_be_paid(account)
+    db.session.commit()
+    return jsonify({'onboarding_complete': user.stripe_onboarding_complete, 'has_account': True}), 200
+
 
 @stripe_connect_bp.route('/dashboard-link', methods=['POST'])
 @jwt_required()
 def create_dashboard_link():
-    """Create a link to Stripe Express Dashboard for owner to manage their account"""
-    user_id = int(get_jwt_identity())
-    user = User.query.get(user_id)
+    """A one-time link to the owner's payouts on Stripe"""
+    user = db.session.get(User, int(get_jwt_identity()))
     
     if not user or not user.stripe_account_id:
-        return jsonify({'error': 'No Connect account found'}), 404
+        return jsonify({'error': 'Connect a bank account first'}), 404
     
     try:
-        # Create login link to Stripe Express Dashboard
-        login_link = stripe.Account.create_login_link(user.stripe_account_id)
-        
-        return jsonify({
-            'dashboard_url': login_link.url
-        }), 200
-        
+        link = accounts_api('post', 'account_links', account=user.stripe_account_id, use_case={
+            'type': 'account_dashboard',
+            'account_dashboard': {'refresh_url': f'{frontend_url()}/equipment'},
+        })
     except stripe.StripeError as e:
-        return jsonify({
-            'error': 'Failed to create dashboard link',
-            'message': str(e)
-        }), 500
-
+        return stripe_problem(e, 'We could not open your Stripe payouts. Please try again.')
+    
+    return jsonify({'dashboard_url': link['url']}), 200
