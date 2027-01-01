@@ -46,9 +46,10 @@ def test_admin_actions(app, client, signup):
     admin, member = signup('admin'), signup('member')
     update_user(app, admin.id, is_admin=True)
     item = post_item(client, member)
-    assert client.get(f'/api/admin/users/{member.id}', headers=admin.headers).status_code == 200
+    assert client.get(f'/api/admin/users?search={member.email}', headers=admin.headers).get_json()['total'] == 1
     assert client.post(f'/api/admin/equipment/{item}/approve', headers=admin.headers).status_code == 200
-    assert client.post(f'/api/admin/equipment/{item}/reject', json={}, headers=admin.headers).status_code == 200
+    assert client.post(f'/api/admin/equipment/{item}/reject', json={}, headers=admin.headers).status_code == 400
+    assert client.post(f'/api/admin/equipment/{item}/reject', json={'reason': 'Blurry'}, headers=admin.headers).status_code == 200
     assert client.post(f'/api/admin/users/{member.id}/ban', json={}, headers=admin.headers).status_code == 200
     login = {'email': member.email, 'password': 'first-password'}
     assert client.post('/api/auth/login', json=login).status_code == 403

@@ -19,6 +19,8 @@ PLATFORM_URL = os.environ.get('PLATFORM_URL', 'https://thewildshare.com')
 
 def send_email(to_email, subject, html_body, text_body=None):
     """Send an email using AWS SES"""
+    if to_email.endswith('.invalid'):
+        return False  # A closed account
     try:
         response = ses_client.send_email(
             Source=f"{PLATFORM_NAME} <{SENDER_EMAIL}>",
@@ -193,3 +195,20 @@ def send_password_reset_email(to_email, reset_link):
     """
     text_body = f"Reset your {PLATFORM_NAME} password: {reset_link}\n\nThis link expires in 15 minutes."
     return send_email(to_email, f"Reset Your Password - {PLATFORM_NAME}", html_body, text_body)
+
+
+def send_notice(to_email, subject, message):
+    """A short plain notice. A failed email never fails the request."""
+    html_body = f"""
+    <html>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h2 style="color: #059669;">{escape(subject)}</h2>
+                <p>{escape(message)}</p>
+                <p><a href="{PLATFORM_URL}" style="color: #059669;">Open {PLATFORM_NAME}</a></p>
+                <p style="color: #6b7280; font-size: 14px;">Support: {SUPPORT_EMAIL}</p>
+            </div>
+        </body>
+    </html>
+    """
+    return send_email(to_email, subject, html_body, f'{message}\n\n{PLATFORM_URL}\nSupport: {SUPPORT_EMAIL}')

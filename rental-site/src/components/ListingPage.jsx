@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Calendar } from '@/components/ui/calendar.jsx'
 import { Card, CardContent } from '@/components/ui/card.jsx'
-import { ChevronLeft, Shield, Share2, User } from 'lucide-react'
+import { ChevronLeft, Flag, Shield, Share2, User } from 'lucide-react'
 import PhotoGallery from './PhotoGallery'
 import { PriceSummary } from './BookingRequestDialog'
 import Reviews from './Reviews'
@@ -164,7 +164,7 @@ function OwnerCard({ owner, onOpen }) {
 }
 
 /** One listing, at its own address. `version` changes when a booking may have taken some days. */
-export default function ListingPage({ listingId, user, version, onBack, onRequest, onMessage, onOpenProfile }) {
+export default function ListingPage({ listingId, user, version, onBack, onRequest, onMessage, onOpenProfile, onReport }) {
   const [item, setItem] = useState(null)
   const [dates, setDates] = useState({ blocked_dates: [] })
   const [reviews, setReviews] = useState([])
@@ -272,6 +272,9 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
               </p>
             </div>
           </section>
+          {!isOwner && (
+            <button className="flex items-center gap-1 text-sm text-muted-foreground underline" onClick={() => onReport({ equipment_id: item.id, name: item.name })}><Flag className="h-4 w-4" />Report this listing</button>
+          )}
         </div>
 
         <aside className="order-1 lg:order-2">

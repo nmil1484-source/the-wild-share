@@ -17,6 +17,7 @@ import ProfilePage from './components/ProfilePage'
 import SavedPage from './components/SavedPage'
 import BrowsePage from './components/BrowsePage'
 import HomeSearch from './components/HomeSearch'
+import FlagDialog from './components/FlagDialog'
 import EquipmentCard from './components/EquipmentCard'
 import ListingPage from './components/ListingPage'
 import ReportDialog from './components/ReportDialog'
@@ -110,6 +111,7 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [startConversation, setStartConversation] = useState(null)
   const [unpaidBooking, setUnpaidBooking] = useState(null)
+  const [flagged, setFlagged] = useState(null) // what is being reported, see FlagDialog
   const [problemBooking, setProblemBooking] = useState(null)
   const fee = useRentalFee()
   const askToSignIn = useCallback(() => setShowAuthDialog(true), [])
@@ -261,6 +263,11 @@ function App() {
     const timer = setInterval(() => { if (!document.hidden) loadUnreadCount() }, 60000)
     return () => clearInterval(timer)
   }, [user, loadUnreadCount])
+
+  const reportTo = (target) => {
+    if (user) setFlagged(target)
+    else setShowAuthDialog(true)
+  }
 
   const openConversation = (equipment, partner) => {
     if (!user) {
@@ -718,7 +725,7 @@ function App() {
   }
 
   const handleDeleteAccount = async () => {
-    if (!confirm('Are you sure you want to delete your account? This action cannot be undone and will delete all your equipment and bookings.')) {
+    if (!confirm('Are you sure you want to delete your account? This cannot be undone.')) {
       return
     }
     
@@ -742,7 +749,7 @@ function App() {
 
   // If admin view, show admin dashboard only
   if (currentView === 'admin' && user && user.is_admin) {
-    return <AdminDashboard user={user} onLogout={handleLogout} />
+    return <AdminDashboard user={user} onExit={() => setCurrentView('home')} onLogout={handleLogout} />
   }
 
   return (
@@ -1042,6 +1049,7 @@ function App() {
             onRequest={startBooking}
             onMessage={openConversation}
             onOpenProfile={openProfile}
+            onReport={reportTo}
           />
         )}
 
@@ -1052,7 +1060,7 @@ function App() {
           </div>
         )}
 
-        {currentView === 'person' && <ProfilePage key={pageId} userId={pageId} onOpen={openListing} />}
+        {currentView === 'person' && <ProfilePage key={pageId} userId={pageId} viewerId={user?.id} onOpen={openListing} onReport={reportTo} />}
 
         {currentView === 'saved' && user && <SavedPage onOpen={openListing} onBrowse={() => setCurrentView('browse')} />}
 
@@ -1600,7 +1608,7 @@ function App() {
         )}
 
         {currentView === 'messages' && user && (
-          <Messages user={user} start={startConversation} onChange={loadUnreadCount} />
+          <Messages user={user} start={startConversation} onChange={loadUnreadCount} onReport={reportTo} />
         )}
 
         {currentView === 'profile' && user && (
@@ -1821,7 +1829,7 @@ function App() {
                     <div className="flex-1">
                       <h4 className="font-semibold text-red-900">Delete Account</h4>
                       <p className="text-sm text-red-700 mt-1">
-                        Once you delete your account, there is no going back. This will permanently delete all your equipment listings, bookings, and personal information.
+                        Once you delete your account, there is no going back. This removes your listings and personal information.
                       </p>
                       <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
                         <DialogTrigger asChild>
@@ -1834,7 +1842,7 @@ function App() {
                           <DialogHeader>
                             <DialogTitle>Are you absolutely sure?</DialogTitle>
                             <DialogDescription>
-                              This action cannot be undone. This will permanently delete your account and remove all your data from our servers.
+                              This action cannot be undone. Finish or cancel open bookings first.
                             </DialogDescription>
                           </DialogHeader>
                           <div className="space-y-4">
@@ -1843,9 +1851,9 @@ function App() {
                               <ul className="text-sm text-red-700 mt-2 space-y-1 list-disc list-inside">
                                 <li>Your profile and personal information</li>
                                 <li>All your equipment listings</li>
-                                <li>All your booking history</li>
-                                <li>All associated data</li>
+                                <li>Your saved items</li>
                               </ul>
+                              <p className="text-sm text-red-700 mt-2">We keep payment records. Your reviews and messages stay too, without your name on them.</p>
                             </div>
                             <div className="flex gap-2">
                               <Button 
@@ -2495,6 +2503,8 @@ function App() {
           </div>
         </div>
       </footer>
+
+      {flagged && <FlagDialog target={flagged} onClose={() => setFlagged(null)} />}
 
       {/* Booking Dialog */}
       {problemBooking && (

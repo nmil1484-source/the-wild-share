@@ -39,6 +39,7 @@ class Equipment(db.Model):
     homepage_featured_expires_at = db.Column(db.DateTime)
     total_boosts_purchased = db.Column(db.Integer, default=0)
     
+    deleted_at = db.Column(db.DateTime)  # Removed by the owner or an admin, see closing.py
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -48,13 +49,14 @@ class Equipment(db.Model):
 
     @property
     def is_public(self):
-        """Listings we rejected, and those of banned owners, are hidden from everyone else"""
-        return self.approval_status != 'rejected' and not self.owner.is_banned
+        """Deleted or rejected listings, and those of banned owners, are hidden from everyone else"""
+        return not self.deleted_at and self.approval_status != 'rejected' and not self.owner.is_banned
 
     @classmethod
     def listed(cls):
         """The listings people can browse. Keep in step with is_public."""
         return cls.query.filter(
+            cls.deleted_at.is_(None),
             cls.is_available.is_(True),
             cls.approval_status.is_distinct_from('rejected'),
             cls.owner.has(User.is_banned.isnot(True))
@@ -97,6 +99,7 @@ class Equipment(db.Model):
             'location': self.location,
             'security_deposit': self.security_deposit,
             'is_available': self.is_available,
+            'is_deleted': bool(self.deleted_at),
             'average_rating': self.average_rating or 0,
             'is_boosted': bool(self.is_boosted and self.boost_expires_at and self.boost_expires_at > now),
             'boost_expires_at': self.boost_expires_at.isoformat() if self.boost_expires_at else None,

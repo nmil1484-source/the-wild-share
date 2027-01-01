@@ -66,7 +66,7 @@ def purchase_boost():
     
     # Verify equipment exists and belongs to user
     equipment = Equipment.query.get(equipment_id)
-    if not equipment:
+    if not equipment or equipment.deleted_at:
         return jsonify({'error': 'Equipment not found'}), 404
     
     if equipment.owner_id != user_id:

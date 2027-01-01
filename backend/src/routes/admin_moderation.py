@@ -4,14 +4,14 @@ import stripe
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
+from sqlalchemy import func, or_
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.booking import Booking
-from src.models.message import Message
-from src.models.payment import Payment
+from src.models.report import REASONS, Report
 from src import rental_payments as money
-from src.rental_payments import has_unfinished_money
-from src.utils.email_notifications import send_booking_email
+from src.closing import account_is_busy, close_account, close_listing, listing_is_busy
+from src.utils.email_notifications import send_booking_email, send_notice
 
 admin_mod_bp = Blueprint('admin_moderation', __name__)
 
@@ -30,329 +30,233 @@ def admin_required(fn):
     wrapper.__name__ = fn.__name__
     return wrapper
 
-# ==================== DASHBOARD STATS ====================
+
+def one_page(query, key, describe):
+    """20 rows at a time, for ?page="""
+    page = query.paginate(page=request.args.get('page', 1, type=int), per_page=20, error_out=False)
+    return jsonify({key: [describe(row) for row in page.items], 'total': page.total, 'pages': page.pages}), 200
+
+
+def given_reason():
+    reason = (request.get_json(silent=True) or {}).get('reason')
+    return reason.strip()[:1000] if isinstance(reason, str) and reason.strip() else None
+
+
+def user_row(user):
+    return {**user.to_dict(), 'is_banned': bool(user.is_banned), 'ban_reason': user.ban_reason,
+            'listing_count': sum(not item.deleted_at for item in user.equipment)}
+
+
+def listing_row(equipment):
+    return {**equipment.to_dict(), 'approval_status': equipment.approval_status, 'rejection_reason': equipment.rejection_reason,
+            'owner_email': equipment.owner.email}
+
+
+def booking_row(booking):
+    return booking.to_dict(show_contact=True)
+
+
+def report_row(report):
+    return {
+        'id': report.id,
+        'reason': REASONS.get(report.reason, report.reason),
+        'note': report.note,
+        'created_at': report.created_at.isoformat() + 'Z',
+        'reporter_email': report.reporter.email,
+        'user': user_row(report.user),
+        'equipment': listing_row(report.equipment) if report.equipment and not report.equipment.deleted_at else None,
+        'times_reported': Report.query.filter_by(user_id=report.user_id).count()
+    }
+
+
+NEEDS_DECISION = or_(Booking.problem_status == 'open', Booking.damage_status == 'requested')
+
+
+# ==================== OVERVIEW ====================
 
 @admin_mod_bp.route('/admin/dashboard/stats', methods=['GET'])
 @admin_required
 def get_dashboard_stats():
-    """Get overall platform statistics for admin dashboard"""
-    try:
-        total_users = User.query.count()
-        total_equipment = Equipment.query.count()
-        total_bookings = Booking.query.count()
-        pending_equipment = Equipment.query.filter_by(approval_status='pending').count()
-        approved_equipment = Equipment.query.filter_by(approval_status='approved').count()
-        banned_users = User.query.filter_by(is_banned=True).count()
-        
-        # Recent activity
-        recent_users = User.query.order_by(User.created_at.desc()).limit(5).all()
-        recent_equipment = Equipment.query.order_by(Equipment.created_at.desc()).limit(5).all()
-        recent_bookings = Booking.query.order_by(Booking.created_at.desc()).limit(5).all()
-        
-        return jsonify({
-            'success': True,
-            'stats': {
-                'total_users': total_users,
-                'total_equipment': total_equipment,
-                'total_bookings': total_bookings,
-                'pending_equipment': pending_equipment,
-                'approved_equipment': approved_equipment,
-                'banned_users': banned_users
-            },
-            'recent_activity': {
-                'users': [u.to_dict() for u in recent_users],
-                'equipment': [e.to_dict() for e in recent_equipment],
-                'bookings': [b.to_dict(show_contact=True) for b in recent_bookings]
-            }
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    """Counts and money for the admin overview"""
+    kept = Booking.total_cost - func.coalesce(Booking.refund_amount, 0)
+    rented, fees = db.session.query(
+        func.coalesce(func.sum(kept), 0), func.coalesce(func.sum(kept * Booking.fee_percent / 100), 0)
+    ).filter(Booking.paid_at.isnot(None)).one()
+    people = User.query.filter(User.deleted_at.is_(None))
+    listings = Equipment.query.filter(Equipment.deleted_at.is_(None))
+    return jsonify({
+        'total_users': people.count(),
+        'banned_users': people.filter(User.is_banned.is_(True)).count(),
+        'total_equipment': listings.count(),
+        'unchecked_equipment': listings.filter(Equipment.approval_status == 'pending').count(),
+        'paid_bookings': Booking.query.filter(Booking.paid_at.isnot(None)).count(),
+        'rental_total': round(float(rented), 2),
+        'fee_total': round(float(fees), 2),
+        'open_reports': Report.query.filter_by(status='open').count(),
+        'open_decisions': Booking.query.filter(NEEDS_DECISION).count()
+    }), 200
 
-# ==================== USER MANAGEMENT ====================
+
+# ==================== REPORTS ====================
+
+@admin_mod_bp.route('/admin/reports', methods=['GET'])
+@admin_required
+def get_reports():
+    """Open reports, oldest first"""
+    return one_page(Report.query.filter_by(status='open').order_by(Report.id), 'reports', report_row)
+
+
+@admin_mod_bp.route('/admin/reports/<int:report_id>/close', methods=['POST'])
+@admin_required
+def close_report(report_id):
+    """Mark a report as handled. Hiding a listing or banning someone are separate steps."""
+    report = db.session.get(Report, report_id)
+    if not report:
+        return jsonify({'error': 'Report not found'}), 404
+    report.status = 'closed'
+    report.closed_by = int(get_jwt_identity())
+    report.closed_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({'success': True}), 200
+
+
+# ==================== USERS ====================
+
+def find_user(user_id):
+    """(user, None), or (None, error response) for people an admin can't act on"""
+    user = db.session.get(User, user_id)
+    if not user or user.deleted_at:
+        return None, (jsonify({'error': 'User not found'}), 404)
+    if user.is_admin:
+        return None, (jsonify({'error': 'Admin accounts cannot be changed here'}), 403)
+    return user, None
+
 
 @admin_mod_bp.route('/admin/users', methods=['GET'])
 @admin_required
 def get_all_users():
-    """Get all users with optional filters"""
-    try:
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 20, type=int)
-        search = request.args.get('search', '')
-        is_banned = request.args.get('is_banned', None)
-        
-        query = User.query
-        
-        # Apply filters
-        if search:
-            query = query.filter(
-                (User.email.ilike(f'%{search}%')) |
-                (User.first_name.ilike(f'%{search}%')) |
-                (User.last_name.ilike(f'%{search}%'))
-            )
-        
-        if is_banned is not None:
-            query = query.filter_by(is_banned=(is_banned == 'true'))
-        
-        # Paginate
-        pagination = query.order_by(User.created_at.desc()).paginate(
-            page=page, per_page=per_page, error_out=False
-        )
-        
-        return jsonify({
-            'success': True,
-            'users': [u.to_dict() for u in pagination.items],
-            'total': pagination.total,
-            'pages': pagination.pages,
-            'current_page': page
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    query = User.query.filter(User.deleted_at.is_(None))
+    for word in request.args.get('search', '').split():
+        query = query.filter(or_(*(column.icontains(word, autoescape=True) for column in (User.email, User.first_name, User.last_name))))
+    if request.args.get('status') == 'banned':
+        query = query.filter(User.is_banned.is_(True))
+    return one_page(query.order_by(User.created_at.desc(), User.id.desc()), 'users', user_row)
 
-@admin_mod_bp.route('/admin/users/<int:user_id>', methods=['GET'])
-@admin_required
-def get_user_details(user_id):
-    """Get detailed information about a specific user"""
-    try:
-        user = User.query.get(user_id)
-        
-        if not user:
-            return jsonify({'error': 'User not found'}), 404
-        
-        # Get user's equipment and bookings
-        equipment = Equipment.query.filter_by(owner_id=user_id).all()
-        bookings = Booking.query.filter_by(renter_id=user_id).all()
-        
-        return jsonify({
-            'success': True,
-            'user': user.to_dict(),
-            'equipment': [e.to_dict() for e in equipment],
-            'bookings': [b.to_dict(show_contact=True) for b in bookings]
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
 
 @admin_mod_bp.route('/admin/users/<int:user_id>/ban', methods=['POST'])
 @admin_required
 def ban_user(user_id):
-    """Ban a user"""
-    try:
-        current_user_id = get_jwt_identity()
-        data = request.get_json()
-        
-        user = User.query.get(user_id)
-        if not user:
-            return jsonify({'error': 'User not found'}), 404
-        
-        if user.is_admin:
-            return jsonify({'error': 'Cannot ban admin users'}), 403
-        
-        user.is_banned = True
-        user.ban_reason = data.get('reason', 'No reason provided')
-        user.banned_at = datetime.utcnow()
-        user.banned_by = current_user_id
-        
-        db.session.commit()
-        
-        return jsonify({
-            'success': True,
-            'message': f'User {user.email} has been banned'
-        }), 200
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    """End someone's access and hide their listings"""
+    user, error = find_user(user_id)
+    if error:
+        return error
+    user.is_banned = True
+    user.ban_reason = given_reason()
+    user.banned_at = datetime.utcnow()
+    user.banned_by = int(get_jwt_identity())
+    db.session.commit()
+    return jsonify({'success': True}), 200
+
 
 @admin_mod_bp.route('/admin/users/<int:user_id>/unban', methods=['POST'])
 @admin_required
 def unban_user(user_id):
-    """Unban a user"""
-    try:
-        user = User.query.get(user_id)
-        
-        if not user:
-            return jsonify({'error': 'User not found'}), 404
-        
-        user.is_banned = False
-        user.ban_reason = None
-        user.banned_at = None
-        user.banned_by = None
-        
-        db.session.commit()
-        
-        return jsonify({
-            'success': True,
-            'message': f'User {user.email} has been unbanned'
-        }), 200
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    user, error = find_user(user_id)
+    if error:
+        return error
+    user.is_banned = False
+    user.ban_reason = user.banned_at = user.banned_by = None
+    db.session.commit()
+    return jsonify({'success': True}), 200
+
 
 @admin_mod_bp.route('/admin/users/<int:user_id>', methods=['DELETE'])
 @admin_required
 def delete_user(user_id):
-    """Delete a user and all their data"""
-    try:
-        user = User.query.get(user_id)
-        
-        if not user:
-            return jsonify({'error': 'User not found'}), 404
-        
-        if user.is_admin:
-            return jsonify({'error': 'Cannot delete admin users'}), 403
-        
-        if any(has_unfinished_money(b) for b in list(user.bookings) + [b for e in user.equipment for b in e.bookings]):
-            return jsonify({'error': 'This user has open bookings or payments. Finish those first.'}), 409
-        
-        db.session.delete(user)
-        db.session.commit()
-        
-        return jsonify({
-            'success': True,
-            'message': f'User {user.email} has been deleted'
-        }), 200
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    """Remove someone's personal details and listings. Payment records stay."""
+    user, error = find_user(user_id)
+    if error:
+        return error
+    if account_is_busy(user):
+        return jsonify({'error': 'This user has open bookings or payments. Finish those first.'}), 409
+    close_account(user)
+    db.session.commit()
+    return jsonify({'success': True}), 200
 
-# ==================== EQUIPMENT MODERATION ====================
+
+# ==================== LISTINGS ====================
 
 @admin_mod_bp.route('/admin/equipment', methods=['GET'])
 @admin_required
 def get_all_equipment():
-    """Get all equipment with optional filters"""
-    try:
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 20, type=int)
-        status = request.args.get('status', None)  # pending, approved, rejected
-        search = request.args.get('search', '')
-        
-        query = Equipment.query
-        
-        # Apply filters
-        if status:
-            query = query.filter_by(approval_status=status)
-        
-        if search:
-            query = query.filter(
-                (Equipment.name.ilike(f'%{search}%')) |
-                (Equipment.description.ilike(f'%{search}%'))
-            )
-        
-        # Paginate
-        pagination = query.order_by(Equipment.created_at.desc()).paginate(
-            page=page, per_page=per_page, error_out=False
-        )
-        
-        return jsonify({
-            'success': True,
-            'equipment': [e.to_dict() for e in pagination.items],
-            'total': pagination.total,
-            'pages': pagination.pages,
-            'current_page': page
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    query = Equipment.query.filter(Equipment.deleted_at.is_(None))
+    status = request.args.get('status')  # pending (not checked yet), approved, rejected (hidden)
+    if status:
+        query = query.filter(Equipment.approval_status == status)
+    for word in request.args.get('search', '').split():
+        query = query.filter(or_(Equipment.name.icontains(word, autoescape=True), Equipment.description.icontains(word, autoescape=True)))
+    return one_page(query.order_by(Equipment.created_at.desc(), Equipment.id.desc()), 'equipment', listing_row)
+
+
+def review_listing(equipment_id, status, reason=None):
+    equipment = db.session.get(Equipment, equipment_id)
+    if not equipment or equipment.deleted_at:
+        return None
+    equipment.approval_status = status
+    equipment.approved_by = int(get_jwt_identity())
+    equipment.approved_at = datetime.utcnow()
+    equipment.rejection_reason = reason
+    db.session.commit()
+    return equipment
+
 
 @admin_mod_bp.route('/admin/equipment/<int:equipment_id>/approve', methods=['POST'])
 @admin_required
 def approve_equipment(equipment_id):
-    """Approve an equipment listing"""
-    try:
-        current_user_id = get_jwt_identity()
-        
-        equipment = Equipment.query.get(equipment_id)
-        if not equipment:
-            return jsonify({'error': 'Equipment not found'}), 404
-        
-        equipment.approval_status = 'approved'
-        equipment.approved_by = current_user_id
-        equipment.approved_at = datetime.utcnow()
-        equipment.rejection_reason = None
-        
-        db.session.commit()
-        
-        return jsonify({
-            'success': True,
-            'message': f'Equipment "{equipment.name}" has been approved'
-        }), 200
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    """Mark a listing as checked, or show a hidden one again"""
+    if not review_listing(equipment_id, 'approved'):
+        return jsonify({'error': 'Equipment not found'}), 404
+    return jsonify({'success': True}), 200
+
 
 @admin_mod_bp.route('/admin/equipment/<int:equipment_id>/reject', methods=['POST'])
 @admin_required
 def reject_equipment(equipment_id):
-    """Reject an equipment listing"""
-    try:
-        current_user_id = get_jwt_identity()
-        data = request.get_json()
-        
-        equipment = Equipment.query.get(equipment_id)
-        if not equipment:
-            return jsonify({'error': 'Equipment not found'}), 404
-        
-        equipment.approval_status = 'rejected'
-        equipment.approved_by = current_user_id
-        equipment.approved_at = datetime.utcnow()
-        equipment.rejection_reason = data.get('reason', 'No reason provided')
-        
-        db.session.commit()
-        
-        return jsonify({
-            'success': True,
-            'message': f'Equipment "{equipment.name}" has been rejected'
-        }), 200
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    """Hide a listing and tell the owner why"""
+    reason = given_reason()
+    if not reason:
+        return jsonify({'error': 'Give a reason. The owner will see it.'}), 400
+    equipment = review_listing(equipment_id, 'rejected', reason)
+    if not equipment:
+        return jsonify({'error': 'Equipment not found'}), 404
+    send_notice(equipment.owner.email, f'Your listing is hidden: {equipment.name}',
+                f'We hid "{equipment.name}" from other people. Reason: {reason} Fix it, then reply to our support address.')
+    return jsonify({'success': True}), 200
+
 
 @admin_mod_bp.route('/admin/equipment/<int:equipment_id>', methods=['DELETE'])
 @admin_required
 def delete_equipment(equipment_id):
-    """Delete an equipment listing"""
-    try:
-        equipment = Equipment.query.get(equipment_id)
-        
-        if not equipment:
-            return jsonify({'error': 'Equipment not found'}), 404
-        
-        if any(has_unfinished_money(b) for b in equipment.bookings):
-            return jsonify({'error': 'This listing has open bookings or payments. Finish those first.'}), 409
-        
-        db.session.delete(equipment)
-        db.session.commit()
-        
-        return jsonify({
-            'success': True,
-            'message': f'Equipment "{equipment.name}" has been deleted'
-        }), 200
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    equipment = db.session.get(Equipment, equipment_id)
+    if not equipment or equipment.deleted_at:
+        return jsonify({'error': 'Equipment not found'}), 404
+    if listing_is_busy(equipment):
+        return jsonify({'error': 'This listing has open bookings or payments. Finish those first.'}), 409
+    close_listing(equipment)
+    db.session.commit()
+    return jsonify({'success': True}), 200
 
-# ==================== BOOKING MANAGEMENT ====================
+
+# ==================== BOOKINGS ====================
 
 @admin_mod_bp.route('/admin/bookings', methods=['GET'])
 @admin_required
 def get_all_bookings():
-    """Get all bookings"""
-    try:
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 20, type=int)
-        
-        pagination = Booking.query.order_by(Booking.created_at.desc()).paginate(
-            page=page, per_page=per_page, error_out=False
-        )
-        
-        return jsonify({
-            'success': True,
-            'bookings': [b.to_dict(show_contact=True) for b in pagination.items],
-            'total': pagination.total,
-            'pages': pagination.pages,
-            'current_page': page
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
+    """All bookings, newest first, or only those waiting for a decision (?status=decision)"""
+    query = Booking.query
+    if request.args.get('status') == 'decision':
+        query = query.filter(NEEDS_DECISION)
+    return one_page(query.order_by(Booking.id.desc()), 'bookings', booking_row)
 
 
 # ==================== RENTAL MONEY ====================

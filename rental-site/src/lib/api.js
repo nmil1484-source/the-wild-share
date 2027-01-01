@@ -94,6 +94,26 @@ export const savedAPI = {
   remove: (equipmentId) => api.delete(`/saved/${equipmentId}`),
 };
 
+// Reports about listings and people
+export const reportsAPI = {
+  create: (data) => api.post('/reports', data),
+};
+
+// Admin tools
+export const adminAPI = {
+  getStats: () => api.get('/admin/dashboard/stats'),
+  list: (path, params) => api.get(`/admin/${path}`, { params }),
+  closeReport: (id) => api.post(`/admin/reports/${id}/close`),
+  approve: (id) => api.post(`/admin/equipment/${id}/approve`),
+  hide: (id, reason) => api.post(`/admin/equipment/${id}/reject`, { reason }),
+  deleteListing: (id) => api.delete(`/admin/equipment/${id}`),
+  ban: (id, reason) => api.post(`/admin/users/${id}/ban`, { reason }),
+  unban: (id) => api.post(`/admin/users/${id}/unban`),
+  deleteUser: (id) => api.delete(`/admin/users/${id}`),
+  resolveProblem: (bookingId, amount) => api.post(`/admin/bookings/${bookingId}/problem`, { refund_amount: amount }),
+  resolveDamage: (bookingId, approve) => api.post(`/admin/bookings/${bookingId}/damage`, { approve }),
+};
+
 // Identity Verification API
 export const identityAPI = {
   createVerificationSession: () => api.post('/identity/create-verification-session'),
