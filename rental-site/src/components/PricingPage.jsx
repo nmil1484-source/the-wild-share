@@ -2,7 +2,6 @@ import React from 'react'
 import { Check, Zap, TrendingUp, Home, Gift } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { feeText, useRentalFee } from '../lib/bookings'
 
 const PricingPage = ({ user, onViewChange, onBoostClick }) => {
@@ -13,16 +12,13 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
       name: 'Boost 7 Days',
       price: 2.99,
       icon: Zap,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-50',
-      borderColor: 'border-blue-500',
-      popular: true,
+      color: 'text-emerald-600',
+      bgColor: 'bg-emerald-50',
+      borderColor: 'border-emerald-500',
       features: [
         'Top of search results for 7 days',
-        'Increased visibility',
-        'More inquiries and bookings',
-        'Perfect for quick rentals',
-        'Best value for short-term boost'
+        'Labeled Promoted',
+        'Good for a new listing or a free weekend'
       ]
     },
     {
@@ -30,15 +26,13 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
       name: 'Boost 30 Days',
       price: 9.99,
       icon: TrendingUp,
-      color: 'text-green-600',
-      bgColor: 'bg-green-50',
-      borderColor: 'border-green-500',
+      color: 'text-emerald-600',
+      bgColor: 'bg-emerald-50',
+      borderColor: 'border-emerald-500',
       features: [
         'Top of search results for 30 days',
-        'Maximum visibility all month',
-        'Consistent bookings',
-        'Best for high-value items',
-        'Save 66% vs. daily boosting'
+        'Labeled Promoted',
+        'The lowest price per day'
       ]
     },
     {
@@ -46,30 +40,28 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
       name: 'Homepage Featured',
       price: 19.99,
       icon: Home,
-      color: 'text-purple-600',
-      bgColor: 'bg-purple-50',
-      borderColor: 'border-purple-500',
+      color: 'text-teal-600',
+      bgColor: 'bg-teal-50',
+      borderColor: 'border-teal-500',
       features: [
         'First on the homepage for 7 days, labeled Promoted',
-        'Maximum exposure to all visitors',
-        'Premium placement for 7 days',
-        'Best for unique/premium items',
-        'Highest conversion rate'
+        'Seen by everyone who opens the site',
+        'Good for something special'
       ]
     }
   ]
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white to-gray-50 py-12 px-4">
+    <div>
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-6 py-2 rounded-full font-semibold mb-6">
+        <div className="text-center mb-12 md:mb-16">
+          <div className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-800 px-6 py-2 rounded-full font-semibold mb-6">
             <Gift className="w-5 h-5" />
             <span>Free to Join and List</span>
           </div>
           
-          <h1 className="text-5xl font-bold mb-4 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+          <h1 className="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
             List for Free, Boost When You Want
           </h1>
           <p className="text-xl text-gray-600 mb-6 max-w-3xl mx-auto">
@@ -78,18 +70,18 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
           </p>
           
           <div className="grid md:grid-cols-3 gap-4 max-w-4xl mx-auto mb-8">
-            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-green-500">
-              <Check className="w-8 h-8 text-green-600 mx-auto mb-2" />
+            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-emerald-500">
+              <Check className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
               <h3 className="font-semibold mb-1">Unlimited Listings</h3>
               <p className="text-sm text-gray-600">List as many items as you want, forever free</p>
             </div>
-            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-green-500">
-              <Check className="w-8 h-8 text-green-600 mx-auto mb-2" />
+            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-emerald-500">
+              <Check className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
               <h3 className="font-semibold mb-1">{fee === null ? 'Small Service Fee' : `${fee}% Service Fee`}</h3>
               <p className="text-sm text-gray-600">Taken from your payout, only when an item rents</p>
             </div>
-            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-green-500">
-              <Check className="w-8 h-8 text-green-600 mx-auto mb-2" />
+            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-emerald-500">
+              <Check className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
               <h3 className="font-semibold mb-1">Boost When You Want</h3>
               <p className="text-sm text-gray-600">Boost individual listings when you need visibility</p>
             </div>
@@ -104,28 +96,28 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="space-y-3">
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Unlimited Listings</p>
                       <p className="text-sm text-gray-600">List as much gear as you want</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Full Messaging</p>
                       <p className="text-sm text-gray-600">Chat with renters unlimited</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Profile Reviews</p>
                       <p className="text-sm text-gray-600">Only from rentals paid on the site</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Damage Cover</p>
                       <p className="text-sm text-gray-600">The renter&apos;s card is on file, up to your deposit</p>
@@ -134,28 +126,28 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                 </div>
                 <div className="space-y-3">
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Your Own Deposit</p>
                       <p className="text-sm text-gray-600">You set it, and we charge it only for damage we approve</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Secure Payments</p>
                       <p className="text-sm text-gray-600">We collect by card and pay you the day after pickup</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Calendar Management</p>
                       <p className="text-sm text-gray-600">Track bookings easily</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Clear Payouts</p>
                       <p className="text-sm text-gray-600">See what you receive before you accept</p>
@@ -181,16 +173,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
               return (
                 <Card 
                   key={option.id}
-                  className={`relative ${option.popular ? 'ring-2 ring-blue-500 shadow-xl scale-105' : 'shadow-lg'} ${option.borderColor} transition-all hover:shadow-2xl`}
+                  className={`relative shadow-lg ${option.borderColor} transition-all hover:shadow-2xl`}
                 >
-                  {option.popular && (
-                    <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                      <Badge className="bg-blue-500 text-white px-4 py-1 text-sm font-semibold">
-                        MOST POPULAR
-                      </Badge>
-                    </div>
-                  )}
-
                   <CardHeader className={`${option.bgColor} rounded-t-lg`}>
                     <div className="flex items-center gap-3 mb-2">
                       <Icon className={`w-8 h-8 ${option.color}`} />
@@ -209,7 +193,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                     <ul className="space-y-3">
                       {option.features.map((feature, index) => (
                         <li key={index} className="flex items-start gap-3">
-                          <Check className="w-5 h-5 flex-shrink-0 mt-0.5 text-green-600" />
+                          <Check className="w-5 h-5 flex-shrink-0 mt-0.5 text-emerald-600" />
                           <span className="text-sm text-gray-600">{feature}</span>
                         </li>
                       ))}
@@ -229,10 +213,10 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                       }}
                       className={`w-full ${
                         option.id === 'boost_7_days'
-                          ? 'bg-blue-600 hover:bg-blue-700'
+                          ? 'bg-emerald-600 hover:bg-emerald-700'
                           : option.id === 'boost_30_days'
-                          ? 'bg-green-600 hover:bg-green-700'
-                          : 'bg-purple-600 hover:bg-purple-700'
+                          ? 'bg-emerald-600 hover:bg-emerald-700'
+                          : 'bg-teal-600 hover:bg-teal-700'
                       }`}
                     >
                       Boost a Listing
@@ -250,8 +234,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
           <div className="grid md:grid-cols-4 gap-6 max-w-5xl mx-auto">
             <Card>
               <CardHeader>
-                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-blue-600">1</span>
+                <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
+                  <span className="text-2xl font-bold text-emerald-600">1</span>
                 </div>
                 <CardTitle className="text-lg">List Your Gear</CardTitle>
               </CardHeader>
@@ -264,8 +248,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
 
             <Card>
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-green-600">2</span>
+                <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
+                  <span className="text-2xl font-bold text-emerald-600">2</span>
                 </div>
                 <CardTitle className="text-lg">Get Bookings</CardTitle>
               </CardHeader>
@@ -278,8 +262,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
 
             <Card>
               <CardHeader>
-                <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-purple-600">3</span>
+                <div className="w-12 h-12 bg-teal-100 rounded-full flex items-center justify-center mb-4">
+                  <span className="text-2xl font-bold text-teal-600">3</span>
                 </div>
                 <CardTitle className="text-lg">Boost When Needed</CardTitle>
               </CardHeader>
@@ -292,14 +276,14 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
 
             <Card>
               <CardHeader>
-                <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-orange-600">4</span>
+                <div className="w-12 h-12 bg-teal-100 rounded-full flex items-center justify-center mb-4">
+                  <span className="text-2xl font-bold text-teal-600">4</span>
                 </div>
                 <CardTitle className="text-lg">Earn More</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-gray-600">
-                  Boosted listings get 3-5x more views and bookings. Pay only when you need it.
+                  Boosts are one-time payments. There is no subscription, so you pay only when you want one.
                 </p>
               </CardContent>
             </Card>
@@ -387,18 +371,18 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
 
         {/* CTA Section */}
         <div className="text-center">
-          <Card className="bg-gradient-to-r from-blue-600 to-purple-600 text-white border-none">
+          <Card className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-none">
             <CardContent className="py-12">
               <h2 className="text-3xl font-bold mb-4">Start Listing for Free Today</h2>
               <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
                 Earn money from the gear sitting in your garage. 
                 No subscription needed.
               </p>
-              <div className="flex gap-4 justify-center">
+              <div className="flex flex-wrap gap-4 justify-center">
                 <Button 
                   onClick={() => onViewChange('equipment')}
                   size="lg"
-                  className="bg-white text-blue-600 hover:bg-gray-100"
+                  className="bg-white text-emerald-600 hover:bg-gray-100"
                 >
                   List Your First Item Free
                 </Button>
@@ -406,7 +390,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                   onClick={() => onViewChange('browse')}
                   size="lg"
                   variant="outline"
-                  className="border-white text-white hover:bg-white/10"
+                  className="bg-transparent border-white text-white hover:bg-white/10 hover:text-white"
                 >
                   Browse Equipment
                 </Button>

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import CardForm from './CardForm'
 import { bookingsAPI } from '../lib/api'
-import { CANCELLATION_RULES, errorText, money } from '../lib/bookings'
+import { CANCELLATION_RULES, dateRange, errorText, money } from '../lib/bookings'
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
 
@@ -67,7 +67,7 @@ export default function BookingRequestDialog({ equipment, dates, booking: unfini
         <DialogHeader>
           <DialogTitle>Request to Book {equipment.name}</DialogTitle>
           <DialogDescription>
-            {booking ? `${booking.start_date} to ${booking.end_date}` : 'The owner will accept or decline your dates.'}
+            {booking ? dateRange(booking.start_date, booking.end_date) : 'The owner will accept or decline your dates.'}
           </DialogDescription>
         </DialogHeader>
 

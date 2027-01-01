@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { bookingsAPI } from '../lib/api'
 import ReportDialog from './ReportDialog'
-import { BOOKING_STATUS, contactLine, errorText, money } from '../lib/bookings'
+import { BOOKING_STATUS, contactLine, dateRange, errorText, money } from '../lib/bookings'
 
 const ACTIONS = {
   pending: [
@@ -60,7 +60,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             <div className="flex justify-between items-start gap-4">
               <div>
                 <CardTitle>{booking.equipment?.name}</CardTitle>
-                <CardDescription>{booking.start_date} to {booking.end_date}</CardDescription>
+                <CardDescription>{dateRange(booking.start_date, booking.end_date)}</CardDescription>
               </div>
               <Badge className={BOOKING_STATUS[booking.status]?.color}>
                 {booking.status === 'pending' ? 'New request' : BOOKING_STATUS[booking.status]?.label || booking.status}

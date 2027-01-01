@@ -9,7 +9,7 @@ import OwnerBookings from './OwnerBookings'
 import OwnerPayouts from './OwnerPayouts'
 import { Rating } from './Stars'
 import { bookingsAPI, equipmentAPI } from '../lib/api'
-import { errorText, money } from '../lib/bookings'
+import { dateText, errorText, money } from '../lib/bookings'
 
 const total = (bookings) => money(bookings.reduce((sum, booking) => sum + booking.owner_payout, 0))
 
@@ -19,7 +19,7 @@ function Summary({ bookings }) {
   const out = bookings.filter((booking) => booking.status === 'active').length
   const cards = [
     ['New requests', waiting, waiting ? 'Answer within 6 days' : 'All answered'],
-    ['Coming up', coming.length, coming.length ? `Next pickup ${coming[0].start_date}` : `${out} out now`],
+    ['Coming up', coming.length, coming.length ? `Next pickup ${dateText(coming[0].start_date)}` : `${out} out now`],
     ['On the way to you', total(bookings.filter((booking) => booking.paid && !booking.owner_paid)), 'Paid the day after pickup'],
     ['Earned', total(bookings.filter((booking) => booking.owner_paid)), 'After our service fee'],
   ]

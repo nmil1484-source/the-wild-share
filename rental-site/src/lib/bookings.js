@@ -1,7 +1,12 @@
 import { useState, useEffect } from 'react'
+import { format, parseISO } from 'date-fns'
 import { bookingsAPI } from './api'
 
 export const money = (amount) => `$${Number(amount).toFixed(2)}`
+
+// Dates arrive as 2027-01-04
+export const dateText = (day) => format(parseISO(day), 'MMM d, yyyy')
+export const dateRange = (start, end) => `${dateText(start)} to ${dateText(end)}`
 
 export const BOOKING_STATUS = {
   unpaid: { label: 'Card needed', color: 'bg-amber-600' },
