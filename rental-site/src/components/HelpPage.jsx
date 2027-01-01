@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion.jsx'
+import { Input } from '@/components/ui/input.jsx'
+import { CANCELLATION_RULES, feeText } from '../lib/bookings'
+
+const SUPPORT = 'support@thewildshare.com'
+
+// Each answer is a list of paragraphs. Keep the facts in step with rental_payments.py and verification.py.
+const topics = (fee) => [
+  ['Renting gear', [
+    ['How do I rent something?', [
+      'Search for what you need, and pick your pickup and return dates on the listing\'s calendar. You see the full price before you send anything.',
+      'Add a card and send your request. The owner has 6 days to answer. Once they accept, you get their contact details and the pickup address.',
+    ]],
+    ['When am I charged?', [
+      'Your card is put on hold when you send a request, and charged only if the owner accepts. If they decline or do not answer, the hold is released. Your bank may take a few days to show it.',
+    ]],
+    ['Can I cancel?', [
+      'You can cancel a request the owner has not answered at any time, and you are not charged. After they accept, it depends on when you cancel:',
+      ...CANCELLATION_RULES.map(([when, refund]) => `${when}: ${refund.toLowerCase()}.`),
+      'If the owner cancels, you get all your money back.',
+    ]],
+    ['What if the gear is broken or not as described?', [
+      'Tell us the same day. Open My Bookings and press "Report a Problem". We hold the owner\'s money while we look into it, then decide on a refund. We pay the owner the day after pickup, so do not wait.',
+    ]],
+    ['Why can\'t I rent a more expensive item?', [
+      'New renters can rent items up to $100 a day. The limit goes up as you complete rentals, and goes away once you verify your identity on your profile.',
+    ]],
+    ['What if I need it for longer?', [
+      'Message the owner before your return date. If the days are free, send a new request for them.',
+    ]],
+  ]],
+  ['Renting out your gear', [
+    ['How do I list something?', [
+      'Open My Equipment and press "List New Equipment". Add photos, a description, a price and your city. The listing shows up in Browse right away.',
+      'People can book it once you connect a bank account through Stripe, which you also do under My Equipment.',
+    ]],
+    ['What does it cost?', [
+      `Listing is free. When an item rents, ${feeText(fee)} comes out of your payout. The renter pays nothing on top of your price.`,
+      'Boosts are optional. They put an item at the top of Browse, labeled Promoted.',
+    ]],
+    ['When do I get paid?', [
+      'We send your money to your Stripe account the day after pickup. Stripe then pays it into your bank account. If the renter reports a problem, we hold it until we have looked into it.',
+    ]],
+    ['How do I keep days free for myself?', [
+      'Open the listing from My Equipment, choose the days on its calendar and press "Block Days". To stop all new requests for a while, pause the listing.',
+    ]],
+    ['What if my gear comes back damaged?', [
+      'Press "Report Damage" on the booking within 14 days of the return date. We review each report and hear from both sides. If we approve it, we charge the renter\'s card, up to the deposit you set.',
+      'Take photos before pickup and after return. They make this much easier.',
+    ]],
+    ['How should I choose a deposit?', [
+      'The deposit is the most a renter can be charged for damage. Renters do not pay it up front. If you set none, you cannot claim damage through the site.',
+    ]],
+  ]],
+  ['Staying safe', [
+    ['How do I avoid scams?', [
+      'Pay only on The Wild Share. If someone asks for cash, a gift card or a payment app, do not pay, and report them. We cannot protect money sent outside the site.',
+    ]],
+    ['Why are phone numbers hidden in messages?', [
+      'We hide phone numbers and email addresses until a booking is accepted and paid. It keeps your details private, and your money protected.',
+    ]],
+    ['How do I report a listing or a person?', [
+      'Press "Report" on the listing, the person\'s page or your conversation with them. We check every report and do not tell them who sent it.',
+    ]],
+    ['Is insurance included?', [
+      'No. Check whether your own home, renters or travel insurance covers rented gear.',
+    ]],
+    ['What should I check at pickup?', [
+      'Look the gear over together, try anything with brakes, straps or a motor, and take photos. Ask the owner to show you how it works. If something looks unsafe, do not use it, and report the problem.',
+    ]],
+  ]],
+  ['Your account', [
+    ['Who can leave reviews?', [
+      'Only people who rented and paid on the site, once the rental is over. That way every review is from a real rental.',
+    ]],
+    ['I forgot my password', [
+      'Press "Sign In", then "Forgot password?". We email you a link that works for 15 minutes. Check your spam folder if you don\'t see it.',
+    ]],
+    ['How do I close my account?', [
+      'Open your profile and press "Delete My Account". Finish or cancel open bookings first. We remove your personal details and listings. Payment records stay, and so do your reviews and messages, without your name on them.',
+    ]],
+    ['Is my card safe?', [
+      'Card payments go through Stripe. We never see or store your full card number.',
+    ]],
+  ]],
+]
+
+export default function HelpPage({ fee }) {
+  const [search, setSearch] = useState('')
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
+  const shown = topics(fee)
+    .map(([title, questions]) => [title, questions.filter(([question, answer]) => {
+      const text = `${question} ${answer.join(' ')}`.toLowerCase()
+      return words.every((word) => text.includes(word))
+    })])
+    .filter(([, questions]) => questions.length > 0)
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8">
+      <div className="space-y-4">
+        <h2 className="text-3xl font-bold">How can we help?</h2>
+        <Input type="search" aria-label="Search help" placeholder="Search help, for example refund or deposit" className="bg-white h-12" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      {shown.map(([title, questions]) => (
+        <section key={title}>
+          <h3 className="text-xl font-semibold mb-2">{title}</h3>
+          <Accordion type="multiple" className="rounded-xl border bg-white px-4">
+            {questions.map(([question, answer]) => (
+              <AccordionItem key={question} value={question}>
+                <AccordionTrigger className="text-base">{question}</AccordionTrigger>
+                <AccordionContent className="space-y-2 text-base text-muted-foreground">
+                  {answer.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </section>
+      ))}
+      {shown.length === 0 && <p className="text-muted-foreground">Nothing matches. Try another word, or write to us.</p>}
+      <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+        Still stuck? Email <a className="underline font-medium" href={`mailto:${SUPPORT}`}>{SUPPORT}</a>. If it is about a rental, tell us the item and dates.
+      </p>
+    </div>
+  )
+}

@@ -1,0 +1,149 @@
+import { useState, useEffect, useCallback } from 'react'
+import { Badge } from '@/components/ui/badge.jsx'
+import { Button } from '@/components/ui/button.jsx'
+import { Card, CardContent } from '@/components/ui/card.jsx'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.jsx'
+import { Mountain, Plus } from 'lucide-react'
+import EquipmentForm from './EquipmentForm'
+import OwnerBookings from './OwnerBookings'
+import OwnerPayouts from './OwnerPayouts'
+import { Rating } from './Stars'
+import { bookingsAPI, equipmentAPI } from '../lib/api'
+import { errorText, money } from '../lib/bookings'
+
+const total = (bookings) => money(bookings.reduce((sum, booking) => sum + booking.owner_payout, 0))
+
+function Summary({ bookings }) {
+  const waiting = bookings.filter((booking) => booking.status === 'pending').length
+  const coming = bookings.filter((booking) => booking.status === 'confirmed').sort((a, b) => a.start_date.localeCompare(b.start_date))
+  const out = bookings.filter((booking) => booking.status === 'active').length
+  const cards = [
+    ['New requests', waiting, waiting ? 'Answer within 6 days' : 'All answered'],
+    ['Coming up', coming.length, coming.length ? `Next pickup ${coming[0].start_date}` : `${out} out now`],
+    ['On the way to you', total(bookings.filter((booking) => booking.paid && !booking.owner_paid)), 'Paid the day after pickup'],
+    ['Earned', total(bookings.filter((booking) => booking.owner_paid)), 'After our service fee'],
+  ]
+  return (
+    <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      {cards.map(([label, value, note]) => (
+        <div key={label} className="rounded-xl border bg-white p-4">
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="text-2xl font-bold">{value}</dd>
+          <dd className="text-xs text-muted-foreground">{note}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function ListingRow({ item, onOpen, onEdit, onPause, onDelete }) {
+  return (
+    <li className="py-4 flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-1 gap-4 min-w-0">
+        <div className="h-20 w-20 shrink-0 rounded-md bg-slate-200 flex items-center justify-center overflow-hidden">
+          {item.image_urls[0] ? <img src={item.image_urls[0]} alt="" className="h-full w-full object-cover" /> : <Mountain className="h-8 w-8 text-slate-400" />}
+        </div>
+        <div className="min-w-0 space-y-1">
+          <p className="flex flex-wrap items-center gap-2">
+            <strong className="break-words">{item.name}</strong>
+            {item.rejection_reason ? <Badge className="bg-red-600">Hidden</Badge> : !item.is_available && <Badge className="bg-slate-500">Paused</Badge>}
+            {item.is_boosted && <Badge className="bg-amber-500 text-black">Promoted</Badge>}
+          </p>
+          <p className="text-sm text-muted-foreground">${item.daily_price} a day{item.location && `, ${item.location}`}</p>
+          <Rating value={item.average_rating} />
+          {item.rejection_reason && <p className="text-sm text-destructive">Hidden from other people by our team: {item.rejection_reason}</p>}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => onOpen(item.id)}>View and Calendar</Button>
+        <Button size="sm" variant="outline" onClick={() => onEdit(item)}>Edit</Button>
+        <Button size="sm" variant="outline" onClick={() => onPause(item)}>{item.is_available ? 'Pause' : 'Resume'}</Button>
+        <Button size="sm" variant="outline" className="text-destructive" onClick={() => onDelete(item)}>Delete</Button>
+      </div>
+    </li>
+  )
+}
+
+/** Everything an owner needs: money, requests and listings */
+export default function OwnerDashboard({ listings, fee, onListingsChange, onOpen, onMessage, onBoost }) {
+  const [bookings, setBookings] = useState(null)
+  const [tab, setTab] = useState(null)
+  const [editing, setEditing] = useState(null) // a listing, or 'new'
+  const [error, setError] = useState(null)
+
+  const loadBookings = useCallback(async () => {
+    try {
+      const { data } = await bookingsAPI.getOwnerBookings()
+      setBookings(data.filter((booking) => booking.status !== 'unpaid'))
+    } catch {
+      setError('We could not load your bookings. Please refresh the page.')
+      setBookings((shown) => shown || [])
+    }
+  }, [])
+  useEffect(() => { loadBookings() }, [loadBookings])
+
+  const change = async (request) => {
+    setError(null)
+    try {
+      await request
+    } catch (err) {
+      setError(errorText(err, 'We could not save that. Please try again.'))
+    }
+    onListingsChange()
+  }
+  const handlePause = (item) => change(equipmentAPI.update(item.id, { is_available: !item.is_available }))
+  const handleDelete = (item) => {
+    if (confirm(`Delete ${item.name}? This cannot be undone. To take a break from renting it, pause it instead.`)) change(equipmentAPI.delete(item.id))
+  }
+
+  const waiting = bookings?.filter((booking) => booking.status === 'pending').length
+
+  return (
+    <div className="max-w-5xl mx-auto">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
+        <h2 className="text-3xl font-bold">My Equipment</h2>
+        <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEditing('new')}><Plus className="h-4 w-4 mr-2" />List New Equipment</Button>
+      </div>
+
+      {bookings?.length > 0 && <Summary bookings={bookings} />}
+      <OwnerPayouts />
+      {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
+
+      {bookings && (
+        <Tabs value={tab || (bookings.length > 0 ? 'bookings' : 'listings')} onValueChange={setTab}>
+          <TabsList className="mb-4">
+            <TabsTrigger value="bookings">Bookings{waiting ? ` (${waiting} new)` : ''}</TabsTrigger>
+            <TabsTrigger value="listings">Listings ({listings.length})</TabsTrigger>
+          </TabsList>
+          <TabsContent value="bookings">
+            <OwnerBookings bookings={bookings} onChange={loadBookings} onMessage={onMessage} />
+          </TabsContent>
+          <TabsContent value="listings" className="space-y-6">
+            <Card>
+              <CardContent>
+                {listings.length === 0
+                  ? <p className="text-center text-muted-foreground py-8">Nothing listed yet. Press "List New Equipment" to add your first item.</p>
+                  : <ul className="divide-y">{listings.map((item) => <ListingRow key={item.id} item={item} onOpen={onOpen} onEdit={setEditing} onPause={handlePause} onDelete={handleDelete} />)}</ul>}
+              </CardContent>
+            </Card>
+            {listings.length > 0 && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-emerald-900">Listing is free. A boost puts an item at the top of Browse, labeled Promoted.</p>
+                <Button size="sm" variant="outline" onClick={onBoost}>See Boosts</Button>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {editing && (
+        <EquipmentForm
+          item={editing === 'new' ? null : editing}
+          fee={fee}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); setTab('listings'); onListingsChange() }}
+        />
+      )}
+    </div>
+  )
+}

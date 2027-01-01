@@ -82,6 +82,11 @@ export const reviewsAPI = {
   canReview: (bookingId) => api.get(`/bookings/${bookingId}/can-review`),
 };
 
+// Photos
+export const uploadAPI = {
+  images: (form) => api.post('/upload/images', form, { headers: { 'Content-Type': 'multipart/form-data' } }),
+};
+
 // Public profiles
 export const usersAPI = {
   getProfile: (id) => api.get(`/users/${id}`),
