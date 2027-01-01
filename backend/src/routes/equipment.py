@@ -1,11 +1,26 @@
+import re
+
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.user import db, User
 from src.models.equipment import Equipment
+from src.rental_payments import has_unfinished_money
 from datetime import datetime
 from sqlalchemy import or_, and_, case, func
 
 equipment_bp = Blueprint('equipment', __name__)
+
+
+def location_problem(data):
+    """Listings are public, so keep street addresses out of the location"""
+    if re.search(r'\d+\s+[A-Za-z]', data.get('location') or ''):
+        return 'Location is shown to everyone, so enter only a city and state. Put the street address under Pickup Address.'
+    return None
+
+
+def to_owner_dict(equipment):
+    return {**equipment.to_dict(), 'pickup_address': equipment.pickup_address}
+
 
 @equipment_bp.route('/equipment', methods=['GET'])
 def get_all_equipment():
@@ -190,7 +205,7 @@ def get_equipment(equipment_id):
     if owner:
         equipment_data['owner'] = {
             'id': owner.id,
-            'name': f"{owner.first_name} {owner.last_name}",
+            'name': owner.public_name,
             'profile_image_url': owner.profile_image_url,
             'bio': owner.bio,
             'city': owner.city,
@@ -227,6 +242,8 @@ def create_equipment():
     
     # Handle image URLs (support both single and multiple)
     import json
+    if location_problem(data):
+        return jsonify({'error': location_problem(data)}), 400
     image_urls = data.get('image_urls', [])
     if not image_urls and data.get('image_url'):
         image_urls = [data.get('image_url')]
@@ -244,7 +261,8 @@ def create_equipment():
         image_url=image_urls[0] if image_urls else None,  # First image as primary
         image_urls=json.dumps(image_urls) if image_urls else None,  # All images as JSON
         location=data.get('location'),
-        security_deposit=float(data.get('security_deposit', 0)),  # Owner-specified deposit
+        pickup_address=data.get('pickup_address'),
+        security_deposit=float(data.get('security_deposit') or 0),  # Owner-specified deposit
         is_available=data.get('is_available', True)
     )
     
@@ -271,6 +289,8 @@ def update_equipment(equipment_id):
         return jsonify({'error': 'You can only update your own equipment'}), 403
     
     data = request.get_json()
+    if location_problem(data):
+        return jsonify({'error': location_problem(data)}), 400
     
     # Update allowed fields
     if 'name' in data:
@@ -297,8 +317,10 @@ def update_equipment(equipment_id):
         equipment.image_urls = json.dumps([data['image_url']]) if data['image_url'] else None
     if 'location' in data:
         equipment.location = data['location']
+    if 'pickup_address' in data:
+        equipment.pickup_address = data['pickup_address']
     if 'security_deposit' in data:
-        equipment.security_deposit = float(data['security_deposit'])
+        equipment.security_deposit = float(data['security_deposit'] or 0)
     if 'is_available' in data:
         equipment.is_available = data['is_available']
     
@@ -323,6 +345,9 @@ def delete_equipment(equipment_id):
     if equipment.owner_id != user_id:
         return jsonify({'error': 'You can only delete your own equipment'}), 403
     
+    if any(has_unfinished_money(booking) for booking in equipment.bookings):
+        return jsonify({'error': 'This listing has open requests, bookings or payments. Finish or cancel them first.'}), 409
+    
     db.session.delete(equipment)
     db.session.commit()
     
@@ -335,5 +360,5 @@ def get_my_equipment():
     user_id = int(get_jwt_identity())
     equipment_list = Equipment.query.filter_by(owner_id=user_id).all()
     
-    return jsonify([item.to_dict() for item in equipment_list]), 200
+    return jsonify([to_owner_dict(item) for item in equipment_list]), 200
 

@@ -24,8 +24,6 @@ from src.models.boost_purchase import BoostPurchase
 from src.routes.auth import auth_bp
 from src.routes.equipment import equipment_bp
 from src.routes.bookings import bookings_bp
-from src.routes.payments import payments_bp
-from src.routes.stripe_connect import stripe_connect_bp
 from src.routes.messages import messages_bp
 from src.routes.upload import upload_bp
 from src.routes.verification import verification_bp
@@ -40,6 +38,7 @@ from src.routes.admin import admin_bp
 from src.routes.admin_moderation import admin_mod_bp
 from src.routes.subscription import subscription_bp
 from src.routes.boost import boost_bp
+from src.routes.stripe_connect import stripe_connect_bp
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
 # Railway's proxy sits in front of the app and sets these headers
@@ -140,8 +139,6 @@ for endpoint, limit, key in [
 
 app.register_blueprint(equipment_bp, url_prefix='/api')
 app.register_blueprint(bookings_bp, url_prefix='/api')
-app.register_blueprint(payments_bp, url_prefix='/api')
-app.register_blueprint(stripe_connect_bp, url_prefix='/api/stripe')
 app.register_blueprint(messages_bp, url_prefix='/api')
 app.register_blueprint(upload_bp, url_prefix='/api')
 app.register_blueprint(verification_bp, url_prefix='/api')
@@ -150,12 +147,13 @@ app.register_blueprint(legal_bp, url_prefix='/legal')
 app.register_blueprint(identity_verification_bp, url_prefix='/api')
 app.register_blueprint(reviews_bp, url_prefix='/api')
 app.register_blueprint(availability_bp, url_prefix='/api')
-app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
+app.register_blueprint(dashboard_bp, url_prefix='/api')
 app.register_blueprint(sample_contract_bp, url_prefix='/api')
 app.register_blueprint(admin_bp, url_prefix='/api')
 app.register_blueprint(admin_mod_bp, url_prefix='/api')
 app.register_blueprint(subscription_bp, url_prefix='/api/subscription')
 app.register_blueprint(boost_bp, url_prefix='/api/boost')
+app.register_blueprint(stripe_connect_bp, url_prefix='/api/stripe')
 
 # Serve static assets (CSS, JS, images)
 @app.route('/assets/<path:path>')

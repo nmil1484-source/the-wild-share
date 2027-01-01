@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.user import db, User
+from src.models.booking import Booking
 
 verification_bp = Blueprint('verification', __name__)
 
@@ -25,6 +26,15 @@ def calculate_trust_level(completed_rentals, is_verified=False):
         return 'bronze'
     else:
         return 'new'
+
+def record_completed_rental(renter):
+    """Update a renter's completed rentals and trust level (the caller commits)"""
+    db.session.flush()
+    renter.completed_rentals = Booking.query.filter_by(renter_id=renter.id, status='completed').count()
+    renter.trust_level = calculate_trust_level(
+        renter.completed_rentals,
+        renter.is_identity_verified or renter.is_credit_checked
+    )
 
 def can_rent_equipment(user, equipment_price):
     """Check if user's trust level allows renting this equipment"""

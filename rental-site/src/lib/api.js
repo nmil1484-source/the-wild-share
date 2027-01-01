@@ -46,16 +46,20 @@ export const bookingsAPI = {
   create: (data) => api.post('/bookings', data),
   getById: (id) => api.get(`/bookings/${id}`),
   getMyBookings: () => api.get('/my-bookings'),
-  getEquipmentBookings: (equipmentId) => api.get(`/equipment/${equipmentId}/bookings`),
+  getOwnerBookings: () => api.get('/owner-bookings'),
+  getEstimate: (equipmentId, startDate, endDate) => api.get(`/equipment/${equipmentId}/estimate`, { params: { start_date: startDate, end_date: endDate } }),
+  getRentalFee: () => api.get('/rental-fee'),
+  pay: (id) => api.post(`/bookings/${id}/payment`),
+  reportProblem: (id, data) => api.post(`/bookings/${id}/problem`, data),
+  reportDamage: (id, data) => api.post(`/bookings/${id}/damage`, data),
   updateStatus: (id, status) => api.put(`/bookings/${id}/status`, { status }),
 };
 
-// Payments API
-export const paymentsAPI = {
-  createPaymentIntent: (bookingId) => api.post('/create-payment-intent', { booking_id: bookingId }),
-  confirmPayment: (paymentIntentId) => api.post('/confirm-payment', { payment_intent_id: paymentIntentId }),
-  refundDeposit: (bookingId) => api.post('/refund-deposit', { booking_id: bookingId }),
-  getBookingPayments: (bookingId) => api.get(`/bookings/${bookingId}/payments`),
+// Owner bank setup and payouts, on Stripe
+export const payoutsAPI = {
+  getStatus: () => api.get('/stripe/check-onboarding-status'),
+  startSetup: () => api.post('/stripe/create-onboarding-link'),
+  openDashboard: () => api.post('/stripe/dashboard-link'),
 };
 
 // Messages API

@@ -18,7 +18,6 @@ PRICING_TIERS = {
         'price_id': None,
         'max_listings': 3,
         'max_photos': 3,
-        'transaction_fee': 0,  # NO FEES!
         'features': [
             'List up to 3 items',
             'Basic listing photos (3 per item)',
@@ -26,12 +25,9 @@ PRICING_TIERS = {
             '✅ Full messaging access',
             '✅ Profile reviews (give & receive)',
             '✅ Basic rental contract template',
-            '✅ 50% deposit option (recommended)',
             'Basic calendar management',
             'Secure payment processing',
             '7-day booking window',
-            '✅ NO transaction fees',
-            '✅ NO hidden costs'
         ]
     },
     'pro': {
@@ -41,7 +37,6 @@ PRICING_TIERS = {
         'price_yearly': 'price_pro_yearly',    # Replace with actual Stripe Price ID
         'max_listings': 999,  # Unlimited
         'max_photos': 10,
-        'transaction_fee': 0,  # NO FEES!
         'features': [
             'Unlimited listings',
             'Priority search placement',
@@ -55,7 +50,6 @@ PRICING_TIERS = {
             'Priority customer support',
             'Revenue insights and reports',
             'Promotional tools (discount codes)',
-            '✅ NO transaction fees - keep 100% of your earnings',
             '✅ Premium rental contract templates',
             '✅ Contract customization tools',
             '✅ Damage protection documentation',
@@ -70,7 +64,6 @@ PRICING_TIERS = {
         'price_yearly': 'price_business_yearly',    # Replace with actual Stripe Price ID
         'max_listings': 999,  # Unlimited
         'max_photos': 20,
-        'transaction_fee': 0,  # NO FEES!
         'features': [
             'Everything in Pro, PLUS:',
             'Verified Business Badge',
@@ -85,7 +78,6 @@ PRICING_TIERS = {
             'Custom insurance options',
             'Priority placement in all searches',
             'Featured homepage placement',
-            '✅ NO transaction fees - keep 100% of your earnings',
             '✅ Premium contract templates (customizable)',
             '✅ Liability waivers included',
             '✅ Insurance documentation support',
@@ -389,11 +381,6 @@ def has_feature_access(user, feature):
             return PRICING_TIERS['free']
     
     return tier_info
-
-def get_transaction_fee(user):
-    """Get the transaction fee percentage for user's tier"""
-    tier_info = has_feature_access(user, 'transaction_fee')
-    return tier_info.get('transaction_fee', 0.05)
 
 def get_max_listings(user):
     """Get maximum number of listings for user's tier"""

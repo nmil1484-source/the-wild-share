@@ -1,16 +1,17 @@
 from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta
 from src.models.booking import Booking
+from src.routes.bookings import BOOKED_STATUSES
 
 availability_bp = Blueprint('availability', __name__)
 
 @availability_bp.route('/equipment/<int:equipment_id>/blocked-dates', methods=['GET'])
 def get_blocked_dates(equipment_id):
     """Get all blocked dates for an equipment item"""
-    # Get all confirmed, active, or pending bookings
+    # Only accepted bookings hold dates
     bookings = Booking.query.filter(
         Booking.equipment_id == equipment_id,
-        Booking.status.in_(['pending', 'confirmed', 'active'])
+        Booking.status.in_(BOOKED_STATUSES)
     ).all()
     
     # Generate list of blocked dates
@@ -44,7 +45,7 @@ def check_availability(equipment_id):
     # Check for conflicting bookings
     conflicting_bookings = Booking.query.filter(
         Booking.equipment_id == equipment_id,
-        Booking.status.in_(['pending', 'confirmed', 'active']),
+        Booking.status.in_(BOOKED_STATUSES),
         Booking.start_date <= end_date,
         Booking.end_date >= start_date
     ).first()

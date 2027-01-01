@@ -10,7 +10,11 @@ import { Textarea } from '@/components/ui/textarea.jsx'
 import { Mountain, Zap, Wifi, Sun, Waves, Tent, ChevronRight, ChevronLeft, Calendar, Shield, Clock, User, LogOut, Plus, Edit, Trash2, Settings, Upload, AlertTriangle, Bike, Backpack, Droplet, FileText, Download, Mail, Send, Star } from 'lucide-react'
 import './App.css'
 import { authAPI, equipmentAPI, bookingsAPI, identityAPI, messagesAPI, reviewsAPI } from './lib/api'
-import StripeCheckout from './components/StripeCheckout'
+import BookingRequestDialog from './components/BookingRequestDialog'
+import OwnerBookings from './components/OwnerBookings'
+import OwnerPayouts from './components/OwnerPayouts'
+import ReportDialog from './components/ReportDialog'
+import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, feeText, money, useRentalFee } from './lib/bookings'
 import AdminDashboard from './components/AdminDashboard'
 import PricingPage from './components/PricingPage'
 import BoostSelectionModal from './components/BoostSelectionModal'
@@ -18,6 +22,12 @@ import { TermsOfServiceView, PrivacyPolicyView } from './legal_views'
 
 // API URL - use environment variable or fallback to empty string for same-origin
 const API_URL = import.meta.env.VITE_API_URL || ''
+
+const localToday = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD
+
+const canReportProblem = (booking) =>
+  ['confirmed', 'active', 'completed'].includes(booking.status) && !booking.owner_paid &&
+  !booking.problem_status && booking.start_date <= localToday()
 
 function App() {
   const [selectedCategory, setSelectedCategory] = useState('all')
@@ -59,7 +69,7 @@ function App() {
     monthly_price: '',
     capacity_spec: '',
     image_url: '',
-    location: '',
+    location: '', pickup_address: '',
     security_deposit: ''
   })
   const [equipmentImages, setEquipmentImages] = useState([])
@@ -82,16 +92,10 @@ function App() {
   const [profileImage, setProfileImage] = useState(null)
   const [profileImagePreview, setProfileImagePreview] = useState('')
 
-  // Booking form state
-  const [bookingForm, setBookingForm] = useState({
-    equipment_id: null,
-    start_date: '',
-    end_date: ''
-  })
-  const [showBookingDialog, setShowBookingDialog] = useState(false)
   const [selectedEquipment, setSelectedEquipment] = useState(null)
-  const [currentBooking, setCurrentBooking] = useState(null)
-  const [showCheckout, setShowCheckout] = useState(false)
+  const [unpaidBooking, setUnpaidBooking] = useState(null)
+  const [problemBooking, setProblemBooking] = useState(null)
+  const fee = useRentalFee()
   const [conversations, setConversations] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [selectedConversation, setSelectedConversation] = useState(null)
@@ -132,13 +136,13 @@ function App() {
     },
     {
       icon: Shield,
-      title: 'Deposit Protection',
-      description: 'Secure deposits held and refunded after equipment return'
+      title: 'Owner-Set Deposits',
+      description: 'Owners choose the deposit, and you are charged only for approved damage'
     },
     {
       icon: Clock,
-      title: 'Instant Booking',
-      description: 'Book equipment instantly and manage your rentals online'
+      title: 'Simple Requests',
+      description: 'Ask for your dates, and the owner accepts or declines'
     }
   ]
 
@@ -206,6 +210,14 @@ function App() {
       handleBoostSuccess(sessionId)
       // Clean up URL
       window.history.replaceState({}, document.title, '/equipment')
+    }
+  }, [])
+
+  // Back from Stripe bank setup
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('payouts')) {
+      setCurrentView('equipment')
+      window.history.replaceState({}, document.title, '/')
     }
   }, [])
 
@@ -409,7 +421,6 @@ function App() {
     setEquipmentImages([])
     setImagePreviewUrls([])
     setProfileForm({ first_name: '', last_name: '', phone: '', email: '', bio: '', address: '', city: '', state: '', zip_code: '', profile_image_url: '' })
-    setBookingForm({ equipment_id: null, start_date: '', end_date: '' })
     setAuthForm({ email: '', password: '', first_name: '', last_name: '', phone: '', user_type: 'both' })
     setCurrentView('browse')
     // Reload all equipment after logout
@@ -518,7 +529,7 @@ function App() {
       })
       
       // Reset form
-      setEquipmentForm({ name: '', description: '', category: 'bikes', daily_price: '', weekly_price: '', monthly_price: '', capacity_spec: '', image_url: '', location: '', security_deposit: '' })
+      setEquipmentForm({ name: '', description: '', category: 'bikes', daily_price: '', weekly_price: '', monthly_price: '', capacity_spec: '', image_url: '', location: '', pickup_address: '', security_deposit: '' })
       setEquipmentImages([])
       setImagePreviewUrls([])
       
@@ -545,6 +556,7 @@ function App() {
       capacity_spec: item.capacity_spec,
       image_url: item.image_url,
       location: item.location,
+      pickup_address: item.pickup_address || '',
       security_deposit: item.security_deposit || ''
     })
     // Reset image states when opening edit modal
@@ -589,7 +601,7 @@ function App() {
       await equipmentAPI.update(editingEquipment.id, updateData)
       setShowEditDialog(false)
       setEditingEquipment(null)
-      setEquipmentForm({ name: '', description: '', category: 'power', daily_price: '', weekly_price: '', monthly_price: '', capacity_spec: '', image_url: '', location: '', security_deposit: '' })
+      setEquipmentForm({ name: '', description: '', category: 'power', daily_price: '', weekly_price: '', monthly_price: '', capacity_spec: '', image_url: '', location: '', pickup_address: '', security_deposit: '' })
       setEquipmentImages([])
       setImagePreviewUrls([])
       loadMyEquipment()
@@ -621,53 +633,33 @@ function App() {
       return
     }
 
-    const equipment = filteredEquipment.find(e => e.id === equipmentId)
-    setSelectedEquipment(equipment)
-    setBookingForm({ ...bookingForm, equipment_id: equipmentId })
-    setShowBookingDialog(true)
+    setSelectedEquipment(filteredEquipment.find(e => e.id === equipmentId))
   }
 
-  const handleSubmitBooking = async (e) => {
-    e.preventDefault()
-    
-    if (!bookingForm.start_date || !bookingForm.end_date) {
-      alert('Please select both start and end dates')
-      return
-    }
-
-    setLoading(true)
-    try {
-      const response = await bookingsAPI.create({
-        equipment_id: bookingForm.equipment_id,
-        start_date: bookingForm.start_date,
-        end_date: bookingForm.end_date
-      })
-      
-      setCurrentBooking(response.data.booking)
-      setShowBookingDialog(false)
-      setShowCheckout(true)
-    } catch (error) {
-      alert(error.response?.data?.error || 'Failed to create booking')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handlePaymentSuccess = async () => {
-    setShowCheckout(false)
-    setCurrentBooking(null)
+  const closeBookingDialog = () => {
     setSelectedEquipment(null)
-    setBookingForm({ equipment_id: null, start_date: '', end_date: '' })
-    alert('Payment successful! Your booking is confirmed.')
-    await loadMyBookings()
+    setUnpaidBooking(null)
+    if (user) loadMyBookings()
+  }
+
+  const handleRequestSent = () => {
+    setSelectedEquipment(null)
+    setUnpaidBooking(null)
+    loadMyBookings()
     setCurrentView('bookings')
   }
 
-  const handleCancelCheckout = () => {
-    setShowCheckout(false)
-    setCurrentBooking(null)
-    setSelectedEquipment(null)
-    setBookingForm({ equipment_id: null, start_date: '', end_date: '' })
+  const handleCancelBooking = async (booking) => {
+    const message = booking.status === 'confirmed'
+      ? `Cancel this booking? You will get ${money(booking.refund_if_cancelled)} of ${money(booking.total_cost)} back.`
+      : 'Cancel this request? You will not be charged.'
+    if (!confirm(message)) return
+    try {
+      await bookingsAPI.updateStatus(booking.id, 'cancelled')
+    } catch (error) {
+      alert(error.response?.data?.error || 'Failed to cancel booking')
+    }
+    await loadMyBookings()
   }
 
   // Boost purchase handler
@@ -1047,31 +1039,31 @@ function App() {
                   </div>
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-2xl font-bold text-emerald-900 mb-2">Protected by Legal Rental Contracts</h3>
+                  <h3 className="text-2xl font-bold text-emerald-900 mb-2">Your Money Is Protected</h3>
                   <p className="text-emerald-800 mb-4">
-                    Every rental on The Wild Share is protected by a comprehensive 3-page legal contract that safeguards both renters and owners. 
-                    Our contracts include clear terms for equipment condition, security deposits, liability, insurance requirements, and dispute resolution.
+                    Renters pay by card on the site, and we hold the money until the day after pickup. 
+                    If something is wrong with the gear, tell us before the owner is paid and we will look into it.
                   </p>
                   <div className="grid md:grid-cols-3 gap-4 text-sm">
                     <div className="flex items-start gap-2">
                       <FileText className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-emerald-900">Automatic Contract Generation</p>
-                        <p className="text-emerald-700">Every booking creates a legally binding contract</p>
+                        <p className="font-semibold text-emerald-900">Charged Only If Accepted</p>
+                        <p className="text-emerald-700">Your card is on hold until the owner says yes</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
                       <Shield className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold text-emerald-900">Security Deposits</p>
-                        <p className="text-emerald-700">Owner-set refundable deposits protect equipment</p>
+                        <p className="text-emerald-700">Owners are covered up to the deposit for approved damage</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
                       <Download className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-emerald-900">Download Anytime</p>
-                        <p className="text-emerald-700">Access your contracts from your bookings</p>
+                        <p className="font-semibold text-emerald-900">Clear Cancellations</p>
+                        <p className="text-emerald-700">Full refund up to 2 days before pickup</p>
                       </div>
                     </div>
                   </div>
@@ -1316,9 +1308,8 @@ function App() {
                     <Button 
                       className="w-full bg-emerald-600 hover:bg-emerald-700" 
                       onClick={() => handleCreateBooking(item.id)}
-                      disabled={!user}
                     >
-                      {user ? 'Book Now' : 'Sign In to Book'}
+                      {user ? 'Request to Book' : 'Sign In to Book'}
                     </Button>
                   </CardFooter>
                 </Card>
@@ -1351,7 +1342,10 @@ function App() {
               <h2 className="text-3xl font-bold">My Equipment</h2>
             </div>
 
-            {/* Info Banner - No Stripe Connect Required */}
+            <OwnerPayouts />
+            <OwnerBookings />
+
+            {/* Info Banner */}
             <Card className="mb-8 border-blue-500 bg-blue-50">
               <CardContent className="pt-6">
                 <div className="flex items-start gap-4">
@@ -1359,7 +1353,7 @@ function App() {
                   <div className="flex-1">
                     <h3 className="font-semibold text-lg mb-2">List for Free, Boost When You Want</h3>
                     <p className="text-sm text-slate-600 mb-2">
-                      Create unlimited listings at no cost. No transaction fees, no subscriptions. 
+                      Create unlimited listings at no cost. No subscription needed. When an item rents, {feeText(fee)} comes out of your payout. 
                       Want more visibility? Boost your listing to the top for just $2.99!
                     </p>
                     <Button 
@@ -1374,7 +1368,7 @@ function App() {
               </CardContent>
             </Card>
 
-            {/* Create Equipment Form - Always show (no Stripe required) */}
+            {/* Create Equipment Form */}
             {true ? (
               <Card className="mb-8">
                 <CardHeader>
@@ -1428,6 +1422,16 @@ function App() {
                       required
                     />
                   </div>
+                  <div>
+                    <Label htmlFor="pickup_address">Pickup Address</Label>
+                    <Input
+                      id="pickup_address"
+                      placeholder="Street address"
+                      value={equipmentForm.pickup_address || ''}
+                      onChange={(e) => setEquipmentForm({...equipmentForm, pickup_address: e.target.value})}
+                    />
+                    <p className="text-sm text-gray-500 mt-1">Private. Shared only with a renter whose booking you accepted and who has paid.</p>
+                  </div>
                   <div className="grid md:grid-cols-3 gap-4">
                     <div>
                       <Label htmlFor="daily_price">Daily Price ($)</Label>
@@ -1461,6 +1465,11 @@ function App() {
                       />
                     </div>
                   </div>
+                  {equipmentForm.daily_price > 0 && fee !== null && (
+                    <p className="text-sm text-gray-600">
+                      You receive {money(equipmentForm.daily_price * (1 - fee / 100))} per day after the {fee}% service fee.
+                    </p>
+                  )}
                   <div>
                     <Label htmlFor="security_deposit">Refundable Security Deposit ($)</Label>
                     <Input
@@ -1471,7 +1480,7 @@ function App() {
                       value={equipmentForm.security_deposit || ''}
                       onChange={(e) => setEquipmentForm({...equipmentForm, security_deposit: e.target.value})}
                     />
-                    <p className="text-sm text-gray-500 mt-1">Optional: Amount renters must pay as a refundable deposit</p>
+                    <p className="text-sm text-gray-500 mt-1">Optional: The most a renter can be charged if you report damage and we approve it. Renters do not pay it up front.</p>
                   </div>
                   <div>
                     <Label htmlFor="capacity_spec">Specifications</Label>
@@ -1633,6 +1642,16 @@ function App() {
                   required
                 />
               </div>
+              <div>
+                <Label htmlFor="edit-pickup_address">Pickup Address</Label>
+                <Input
+                  id="edit-pickup_address"
+                  placeholder="Street address"
+                  value={equipmentForm.pickup_address || ''}
+                  onChange={(e) => setEquipmentForm({...equipmentForm, pickup_address: e.target.value})}
+                />
+                <p className="text-sm text-gray-500 mt-1">Private. Shared only with a renter whose booking you accepted and who has paid.</p>
+              </div>
               <div className="grid md:grid-cols-3 gap-4">
                 <div>
                   <Label htmlFor="edit-daily_price">Daily Price ($)</Label>
@@ -1666,6 +1685,11 @@ function App() {
                   />
                 </div>
               </div>
+              {equipmentForm.daily_price > 0 && fee !== null && (
+                <p className="text-sm text-gray-600">
+                  You receive {money(equipmentForm.daily_price * (1 - fee / 100))} per day after the {fee}% service fee.
+                </p>
+              )}
               <div>
                 <Label htmlFor="edit-security_deposit">Refundable Security Deposit ($)</Label>
                 <Input
@@ -1676,7 +1700,7 @@ function App() {
                   value={equipmentForm.security_deposit || ''}
                   onChange={(e) => setEquipmentForm({...equipmentForm, security_deposit: e.target.value})}
                 />
-                <p className="text-sm text-gray-500 mt-1">Optional: Amount renters must pay as a refundable deposit</p>
+                <p className="text-sm text-gray-500 mt-1">Optional: The most a renter can be charged if you report damage and we approve it. Renters do not pay it up front.</p>
               </div>
               <div>
                 <Label htmlFor="edit-capacity_spec">Specifications</Label>
@@ -1769,26 +1793,57 @@ function App() {
                         </CardDescription>
                         <div className="mt-2 space-y-1">
                           <p className="text-sm">
-                            <strong>Total Cost:</strong> ${booking.total_cost.toFixed(2)}
+                            <strong>Rental price:</strong> {money(booking.total_cost)}{booking.refund_amount > 0 && ` (${money(booking.refund_amount)} refunded)`}
                           </p>
-                          <p className="text-sm">
-                            <strong>Deposit:</strong> ${booking.deposit_amount.toFixed(2)} (50%)
-                          </p>
-                          <Badge className={
-                            booking.status === 'completed' ? 'bg-green-600' :
-                            booking.status === 'active' ? 'bg-blue-600' :
-                            booking.status === 'confirmed' ? 'bg-emerald-600' :
-                            booking.status === 'cancelled' ? 'bg-red-600' :
-                            'bg-yellow-600'
-                          }>
-                            {booking.status}
+                          {booking.deposit_amount > 0 && (
+                            <p className="text-sm">
+                              <strong>Deposit:</strong> up to {money(booking.deposit_amount)}, charged only for approved damage
+                            </p>
+                          )}
+                          {booking.owner?.email && (
+                            <p className="text-sm">
+                              <strong>Owner:</strong> {booking.owner.name}, {contactLine(booking.owner)}
+                            </p>
+                          )}
+                          {booking.pickup_address && (
+                            <p className="text-sm"><strong>Pickup address:</strong> {booking.pickup_address}</p>
+                          )}
+                          {booking.status === 'unpaid' && (
+                            <p className="text-sm">Add a card to send this request to the owner.</p>
+                          )}
+                          {booking.status === 'pending' && (
+                            <p className="text-sm">Your card is on hold. You are charged only if the owner accepts.</p>
+                          )}
+                          {booking.problem_status && (
+                            <p className="text-sm">
+                              {booking.problem_status === 'open' ? 'We are looking into the problem you reported.' : 'We finished reviewing the problem you reported.'}
+                            </p>
+                          )}
+                          {booking.damage_status && booking.damage_status !== 'rejected' && (
+                            <p className="text-sm">
+                              <strong>Damage report:</strong> {money(booking.damage_amount)}, {booking.damage_status === 'charged' ? 'charged to your card' : 'under review, not charged'}. {booking.damage_note}
+                            </p>
+                          )}
+                          <Badge className={BOOKING_STATUS[booking.status]?.color}>
+                            {BOOKING_STATUS[booking.status]?.label || booking.status}
                           </Badge>
                         </div>
                       </div>
                     </div>
                   </CardHeader>
                   <CardFooter className="flex gap-2 flex-wrap">
-                    {booking.status === 'completed' && !booking.has_review && (
+                    {booking.status === 'unpaid' && (
+                      <Button size="sm" onClick={() => setUnpaidBooking(booking)}>Add Card</Button>
+                    )}
+                    {canReportProblem(booking) && (
+                      <Button variant="outline" size="sm" onClick={() => setProblemBooking(booking)}>Report a Problem</Button>
+                    )}
+                    {(['unpaid', 'pending'].includes(booking.status) || (booking.status === 'confirmed' && booking.start_date >= localToday())) && (
+                      <Button variant="outline" size="sm" onClick={() => handleCancelBooking(booking)}>
+                        {booking.status === 'confirmed' ? 'Cancel Booking' : 'Cancel Request'}
+                      </Button>
+                    )}
+                    {booking.can_review && (
                       <Button
                         variant="default"
                         size="sm"
@@ -1801,30 +1856,6 @@ function App() {
                         Leave Review
                       </Button>
                     )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.open(`/api/contracts/rental-agreement/${booking.id}`, '_blank')}
-                    >
-                      <FileText className="h-4 w-4 mr-2" />
-                      Rental Agreement
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.open(`/api/contracts/liability-waiver/${booking.id}`, '_blank')}
-                    >
-                      <Shield className="h-4 w-4 mr-2" />
-                      Liability Waiver
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.open(`/api/contracts/all/${booking.id}`, '_blank')}
-                    >
-                      <Download className="h-4 w-4 mr-2" />
-                      Download All
-                    </Button>
                   </CardFooter>
                 </Card>
               ))}
@@ -2253,11 +2284,11 @@ function App() {
                   <div className="space-y-4">
                     <div>
                       <h4 className="font-semibold text-lg mb-2">For Renters</h4>
-                      <p>Browse available equipment, book what you need, and enjoy your adventure. Return the gear in the same condition, and your deposit is refunded.</p>
+                      <p>Browse available equipment, request your dates, and add a card. You are charged only if the owner accepts. Return the gear in the same condition and there is nothing more to pay.</p>
                     </div>
                     <div>
                       <h4 className="font-semibold text-lg mb-2">For Owners</h4>
-                      <p>List your equipment, set your prices, and earn money from gear that would otherwise sit unused. We handle the bookings and payments securely.</p>
+                      <p>List your equipment, set your prices, and earn money from gear that would otherwise sit unused. You accept or decline each request, and we pay you the day after pickup.</p>
                     </div>
                   </div>
                 </CardContent>
@@ -2395,15 +2426,15 @@ function App() {
                 <CardContent className="space-y-3">
                   <div>
                     <h4 className="font-semibold">Deposit Amount</h4>
-                    <p className="text-muted-foreground">Equipment owners may require a refundable security deposit at the time of booking. The deposit amount is set by the owner and shown on the equipment listing.</p>
+                    <p className="text-muted-foreground">Equipment owners may require a security deposit. The owner sets the amount, which is shown before you send a booking request. It is not charged up front. Your card is saved, and the deposit is the most it can be charged for damage.</p>
                   </div>
                   <div>
                     <h4 className="font-semibold">Refund Policy</h4>
-                    <p className="text-muted-foreground">The deposit will be refunded in full upon safe return of the equipment in its original condition (normal wear and tear excepted).</p>
+                    <p className="text-muted-foreground">Nothing is charged when the equipment comes back in its original condition (normal wear and tear excepted).</p>
                   </div>
                   <div>
                     <h4 className="font-semibold">Deductions</h4>
-                    <p className="text-muted-foreground">Deposits may be partially or fully retained to cover damage, cleaning fees, late returns, or other violations of these terms.</p>
+                    <p className="text-muted-foreground">Owners can report damage within 14 days of the return date. The Wild Share reviews each report, hears from both sides, and charges only what it approves.</p>
                   </div>
                 </CardContent>
               </Card>
@@ -2447,10 +2478,11 @@ function App() {
                   <CardTitle>6. Cancellation Policy</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  <p className="text-muted-foreground">You can cancel an unanswered request at any time without being charged. Once the owner has accepted:</p>
                   <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-                    <li>Cancellations more than 48 hours before rental start: Full refund</li>
-                    <li>Cancellations 24-48 hours before rental start: 50% refund</li>
-                    <li>Cancellations less than 24 hours before rental start: No refund</li>
+                    {CANCELLATION_RULES.map(([when, refund]) => (
+                      <li key={when}>{when}: {refund}</li>
+                    ))}
                   </ul>
                 </CardContent>
               </Card>
@@ -2536,7 +2568,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    The Wild Share is a peer-to-peer rental platform. Equipment owners list their gear, set prices, and make it available for rent. Renters browse available equipment, book what they need, and return it after use. We handle secure payments and provide a platform for the community to connect.
+                    The Wild Share is a peer-to-peer rental platform. Equipment owners list their gear, set prices, and make it available for rent. Renters browse available equipment, request the dates they need, pay by card on the site, and return it after use. We help owners and renters find each other.
                   </p>
                 </CardContent>
               </Card>
@@ -2549,14 +2581,14 @@ function App() {
                   <ol className="list-decimal pl-6 space-y-2 text-muted-foreground">
                     <li>Create an account or sign in</li>
                     <li>Browse available equipment using search and filters</li>
-                    <li>Click "Book Now" on the equipment you want</li>
-                    <li>Review and accept the rental agreement</li>
-                    <li>Enter your rental dates</li>
-                    <li>Complete payment (rental cost + owner's security deposit if required)</li>
-                    <li>Coordinate pickup with the owner</li>
+                    <li>Click "Request to Book" on the equipment you want</li>
+                    <li>Enter your dates and check the price</li>
+                    <li>Add a card and send your request. You are charged only if the owner accepts</li>
+                    <li>Arrange pickup with the owner using the contact details we share</li>
+                    <li>Inspect the equipment at pickup, and report any problem the same day</li>
                     <li>Enjoy your adventure!</li>
                     <li>Return equipment on time in good condition</li>
-                    <li>Get your deposit refunded</li>
+                    <li>Leave a review</li>
                   </ol>
                 </CardContent>
               </Card>
@@ -2569,6 +2601,7 @@ function App() {
                   <ol className="list-decimal pl-6 space-y-2 text-muted-foreground">
                     <li>Create an account as an owner or "both" (renter and owner)</li>
                     <li>Go to "My Equipment" in the navigation</li>
+                    <li>Connect your bank account through Stripe so we can pay you</li>
                     <li>Click "Add Equipment"</li>
                     <li>Fill in details: name, description, category, prices, location, photos</li>
                     <li>Submit your listing</li>
@@ -2584,10 +2617,10 @@ function App() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-muted-foreground">
-                    Equipment owners may require a refundable security deposit when booking their equipment. The deposit amount is set by each owner and displayed on their listing. This protects owners against damage or loss.
+                    Equipment owners may require a refundable security deposit for their equipment. Each owner sets the amount, which you see before you send a request. It is not charged up front. It is the most your card can be charged if the owner reports damage.
                   </p>
                   <p className="text-muted-foreground">
-                    The deposit is fully refunded when you return the equipment in good condition (normal wear and tear is expected). Refunds are typically processed within 2-3 business days after equipment return and inspection.
+                    If you bring the equipment back in good condition (normal wear and tear is expected), you pay nothing more. If the owner reports damage, we review it and hear from both sides before charging anything.
                   </p>
                 </CardContent>
               </Card>
@@ -2598,7 +2631,7 @@ function App() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-muted-foreground">
-                    Renters are responsible for any damage beyond normal wear and tear. Minor damage may result in partial deposit retention to cover repairs. Major damage or loss may require full replacement cost.
+                    Renters are responsible for any damage beyond normal wear and tear. The owner can report damage within 14 days, and we can charge your card up to the deposit after we review it. Major damage or loss may require full replacement cost.
                   </p>
                   <p className="text-muted-foreground">
                     We recommend taking photos of the equipment before and after use, and communicating openly with the owner about any issues.
@@ -2619,11 +2652,11 @@ function App() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>How are payments processed?</CardTitle>
+                  <CardTitle>How do I pay?</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    All payments are processed securely through Stripe. When you book equipment, you pay the rental cost plus any security deposit required by the owner. The rental payment goes to the equipment owner, and the deposit (if required) is held until the equipment is returned in good condition.
+                    You pay by card on The Wild Share. Your card is put on hold when you send a request and charged only if the owner accepts. We pay the owner the day after pickup, minus {feeText(fee)}, so you have time to report a problem. Stripe processes every payment.
                   </p>
                 </CardContent>
               </Card>
@@ -2633,10 +2666,11 @@ function App() {
                   <CardTitle>What is the cancellation policy?</CardTitle>
                 </CardHeader>
                 <CardContent>
+                  <p className="text-muted-foreground mb-2">You can cancel an unanswered request at any time without being charged. Once the owner has accepted:</p>
                   <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-                    <li><strong>More than 48 hours before rental:</strong> Full refund</li>
-                    <li><strong>24-48 hours before rental:</strong> 50% refund</li>
-                    <li><strong>Less than 24 hours before rental:</strong> No refund</li>
+                    {CANCELLATION_RULES.map(([when, refund]) => (
+                      <li key={when}><strong>{when}:</strong> {refund}</li>
+                    ))}
                   </ul>
                 </CardContent>
               </Card>
@@ -2647,7 +2681,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    After booking, you'll receive the owner's contact information. Coordinate directly with them to arrange pickup location, time, and any special instructions. The same applies for returns. We recommend being flexible and communicating clearly.
+                    Once the owner accepts, you'll receive their contact information and pickup address. Coordinate directly with them to arrange pickup location, time, and any special instructions. The same applies for returns. We recommend being flexible and communicating clearly.
                   </p>
                 </CardContent>
               </Card>
@@ -2685,7 +2719,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Contact the owner as soon as possible if you need to extend your rental. Late returns without prior approval may result in additional fees and could affect your deposit refund. Communication is key!
+                    Contact the owner as soon as possible if you need to extend your rental. Late returns without prior approval may result in additional fees and could count against your deposit. Communication is key!
                   </p>
                 </CardContent>
               </Card>
@@ -2740,7 +2774,7 @@ function App() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Yes. We use industry-standard security measures to protect your data. Payment information is processed through Stripe and never stored on our servers. Your contact information is only shared with users you're actively transacting with.
+                    Yes. We use industry-standard security measures to protect your data. Card payments are processed by Stripe, and card details are never stored on our servers. Your email and phone number are shared with the other person only after a booking is accepted and paid.
                   </p>
                 </CardContent>
               </Card>
@@ -2832,61 +2866,23 @@ function App() {
       </footer>
 
       {/* Booking Dialog */}
-      <Dialog open={showBookingDialog} onOpenChange={setShowBookingDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Book {selectedEquipment?.name}</DialogTitle>
-            <DialogDescription>
-              Select your rental dates
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSubmitBooking} className="space-y-4">
-            <div>
-              <Label htmlFor="start_date">Start Date</Label>
-              <Input
-                id="start_date"
-                type="date"
-                value={bookingForm.start_date}
-                onChange={(e) => setBookingForm({...bookingForm, start_date: e.target.value})}
-                required
-                min={new Date().toISOString().split('T')[0]}
-              />
-            </div>
-            <div>
-              <Label htmlFor="end_date">End Date</Label>
-              <Input
-                id="end_date"
-                type="date"
-                value={bookingForm.end_date}
-                onChange={(e) => setBookingForm({...bookingForm, end_date: e.target.value})}
-                required
-                min={bookingForm.start_date || new Date().toISOString().split('T')[0]}
-              />
-            </div>
-            {selectedEquipment && (
-              <div className="bg-muted p-4 rounded-lg space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span>Daily Rate:</span>
-                  <span className="font-medium">${selectedEquipment.daily_price}/day</span>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Total cost will be calculated based on rental duration + 50% security deposit
-                </div>
-              </div>
-            )}
-            <div className="flex gap-3">
-              <Button type="button" variant="outline" onClick={() => setShowBookingDialog(false)} className="flex-1">
-                Cancel
-              </Button>
-              <Button type="submit" disabled={loading} className="flex-1">
-                {loading ? 'Creating...' : 'Continue to Payment'}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {problemBooking && (
+        <ReportDialog
+          booking={problemBooking}
+          onClose={() => setProblemBooking(null)}
+          onSent={() => { setProblemBooking(null); loadMyBookings() }}
+        />
+      )}
+      {(selectedEquipment || unpaidBooking) && (
+        <BookingRequestDialog
+          key={unpaidBooking?.id || selectedEquipment.id}
+          equipment={unpaidBooking?.equipment || selectedEquipment}
+          booking={unpaidBooking}
+          onClose={closeBookingDialog}
+          onSent={handleRequestSent}
+        />
+      )}
 
-      {/* Checkout Dialog */}
       {/* Review Dialog */}
       <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
         <DialogContent className="sm:max-w-2xl">
@@ -2984,22 +2980,6 @@ function App() {
                 </Button>
               </div>
             </form>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Complete Payment</DialogTitle>
-          </DialogHeader>
-          {currentBooking && selectedEquipment && (
-            <StripeCheckout
-              booking={currentBooking}
-              equipment={selectedEquipment}
-              onSuccess={handlePaymentSuccess}
-              onCancel={handleCancelCheckout}
-            />
           )}
         </DialogContent>
       </Dialog>

@@ -1,4 +1,6 @@
 import os
+from html import escape
+
 import boto3
 from botocore.exceptions import ClientError
 
@@ -12,7 +14,7 @@ ses_client = boto3.client(
 
 SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'thewildshare@gmail.com')
 PLATFORM_NAME = "The Wild Share"
-PLATFORM_URL = os.environ.get('PLATFORM_URL', 'https://the-wild-share-production.up.railway.app')
+PLATFORM_URL = os.environ.get('PLATFORM_URL', 'https://thewildshare.com')
 
 
 def send_email(to_email, subject, html_body, text_body=None):
@@ -39,157 +41,93 @@ def send_email(to_email, subject, html_body, text_body=None):
         return False
 
 
-def send_booking_confirmation_email(booking, equipment, renter, owner):
-    """Send booking confirmation email to renter"""
-    subject = f"Booking Confirmed: {equipment.name}"
-    
-    html_body = f"""
-    <html>
-        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <h2 style="color: #059669;">Booking Confirmed!</h2>
-                <p>Hi {renter.first_name},</p>
-                <p>Your booking has been confirmed. Here are the details:</p>
-                
-                <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                    <h3 style="margin-top: 0; color: #059669;">Booking Details</h3>
-                    <p><strong>Equipment:</strong> {equipment.name}</p>
-                    <p><strong>Dates:</strong> {booking.start_date} to {booking.end_date}</p>
-                    <p><strong>Duration:</strong> {booking.total_days} days</p>
-                    <p><strong>Daily Rate:</strong> ${booking.daily_rate:.2f}</p>
-                    <p><strong>Total Cost:</strong> ${booking.total_cost:.2f}</p>
-                    <p><strong>Security Deposit:</strong> ${booking.deposit_amount:.2f}</p>
-                    <p><strong>Booking ID:</strong> #{booking.id}</p>
-                </div>
-                
-                <div style="background-color: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                    <h3 style="margin-top: 0; color: #f59e0b;">Owner Contact</h3>
-                    <p><strong>Name:</strong> {owner.first_name} {owner.last_name}</p>
-                    <p><strong>Email:</strong> {owner.email}</p>
-                    {f'<p><strong>Phone:</strong> {owner.phone}</p>' if owner.phone else ''}
-                </div>
-                
-                <p><strong>Next Steps:</strong></p>
-                <ol>
-                    <li>Contact the owner to arrange pickup details</li>
-                    <li>Download and sign the rental agreement</li>
-                    <li>Bring valid ID and payment confirmation</li>
-                    <li>Inspect equipment before taking possession</li>
-                </ol>
-                
-                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                    <p style="text-align: center;">
-                        <a href="{PLATFORM_URL}/api/contracts/rental-agreement/{booking.id}" 
-                           style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
-                            Download Rental Agreement
-                        </a>
-                    </p>
-                </div>
-                
-                <p style="margin-top: 30px; color: #6b7280; font-size: 14px;">
-                    Questions? Reply to this email or visit <a href="{PLATFORM_URL}">{PLATFORM_NAME}</a>
-                </p>
-            </div>
-        </body>
-    </html>
-    """
-    
-    return send_email(renter.email, subject, html_body)
+SUPPORT_EMAIL = os.environ.get('SUPPORT_EMAIL', 'thewildshare@gmail.com')
+
+# event -> (who gets it, subject, message)
+BOOKING_EMAILS = {
+    'requested': (
+        'owner', 'New Booking Request',
+        "Someone wants to rent your equipment, and their card is on hold for the full price. Accept or decline "
+        "under My Equipment within 6 days. You will see their contact details once you accept."),
+    'confirmed': (
+        'renter', 'Booking Accepted',
+        'The owner accepted your request and your card was charged. Contact them to arrange pickup.'),
+    'declined': (
+        'renter', 'Booking Request Declined',
+        'The owner cannot rent this item to you for these dates. The hold on your card was released, and you were not charged.'),
+    'expired': (
+        'renter', 'Booking Request Expired',
+        'The owner did not answer in time. The hold on your card was released, and you were not charged.'),
+    'cancelled_by_renter': ('owner', 'Booking Cancelled', 'The renter cancelled this booking.'),
+    'cancelled_by_owner': (
+        'renter', 'Booking Cancelled',
+        'The owner cancelled this booking. Any payment is refunded in full to your card, usually within 5 to 10 business days.'),
+    'owner_paid': ('owner', 'Your Payout Is on Its Way', 'We sent your payout to your Stripe account.'),
+    'problem_reported': (
+        'owner', 'The Renter Reported a Problem',
+        'We are holding your payout while we look into it. Reply to our support address with your side of the story.'),
+    'problem_reported_admin': ('admin', 'Problem Reported', 'A renter reported a problem. Open the admin bookings page to decide.'),
+    'problem_resolved': ('renter', 'Your Report Was Reviewed', 'We finished looking into the problem you reported.'),
+    'problem_resolved_owner': ('owner', 'The Renter Report Was Reviewed', 'We finished looking into the problem the renter reported.'),
+    'damage_reported': (
+        'renter', 'The Owner Reported Damage',
+        'You have not been charged. We review every report first. Reply to our support address with your side of the story.'),
+    'damage_reported_admin': ('admin', 'Damage Reported', 'An owner reported damage. Open the admin bookings page to decide.'),
+    'damage_charged': ('renter', 'Damage Charge', 'We reviewed the damage report and charged your saved card for the amount below.'),
+    'damage_charged_owner': ('owner', 'Damage Report Approved', 'We approved your damage report and sent you the amount below.'),
+    'damage_rejected': ('renter', 'Damage Report Closed', 'We reviewed the damage report. You were not charged.'),
+    'damage_rejected_owner': ('owner', 'Damage Report Closed', 'We reviewed your damage report and did not approve the charge.'),
+}
 
 
-def send_new_booking_notification_email(booking, equipment, renter, owner):
-    """Send new booking notification to equipment owner"""
-    subject = f"New Booking: {equipment.name}"
-    
-    html_body = f"""
-    <html>
-        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <h2 style="color: #059669;">New Booking Received!</h2>
-                <p>Hi {owner.first_name},</p>
-                <p>You have a new booking for your equipment:</p>
-                
-                <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                    <h3 style="margin-top: 0; color: #059669;">Booking Details</h3>
-                    <p><strong>Equipment:</strong> {equipment.name}</p>
-                    <p><strong>Dates:</strong> {booking.start_date} to {booking.end_date}</p>
-                    <p><strong>Duration:</strong> {booking.total_days} days</p>
-                    <p><strong>Your Earnings:</strong> ${booking.total_cost:.2f}</p>
-                    <p><strong>Booking ID:</strong> #{booking.id}</p>
-                </div>
-                
-                <div style="background-color: #dbeafe; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                    <h3 style="margin-top: 0; color: #2563eb;">Renter Information</h3>
-                    <p><strong>Name:</strong> {renter.first_name} {renter.last_name}</p>
-                    <p><strong>Email:</strong> {renter.email}</p>
-                    {f'<p><strong>Phone:</strong> {renter.phone}</p>' if renter.phone else ''}
-                    {f'<p><strong>Verified:</strong> ✓ Identity Verified</p>' if renter.is_identity_verified else '<p><strong>Verified:</strong> Not verified</p>'}
-                </div>
-                
-                <p><strong>Next Steps:</strong></p>
-                <ol>
-                    <li>Contact the renter to arrange pickup details</li>
-                    <li>Prepare the equipment for rental</li>
-                    <li>Inspect equipment with renter at pickup</li>
-                    <li>Have renter sign the rental agreement</li>
-                </ol>
-                
-                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                    <p style="text-align: center;">
-                        <a href="{PLATFORM_URL}" 
-                           style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
-                            View Booking Details
-                        </a>
-                    </p>
-                </div>
-                
-                <p style="margin-top: 30px; color: #6b7280; font-size: 14px;">
-                    Questions? Reply to this email or visit <a href="{PLATFORM_URL}">{PLATFORM_NAME}</a>
-                </p>
-            </div>
-        </body>
-    </html>
-    """
-    
-    return send_email(owner.email, subject, html_body)
+def booking_email_details(booking, event, recipient):
+    dollars = '${:.2f}'.format
+    info = booking.to_dict()
+    details = [('Equipment', booking.equipment.name), ('Dates', f'{booking.start_date} to {booking.end_date}')]
+    if event.startswith('damage'):
+        details += [('Damage', booking.damage_note), ('Amount', dollars(booking.damage_amount))]
+    else:
+        details.append(('Rental price', dollars(booking.total_cost)))
+        if booking.refund_amount:
+            details.append(('Refund to renter', dollars(booking.refund_amount)))
+        if recipient == 'owner':
+            details.append((f'You receive (after the {booking.fee_percent:g}% service fee)', dollars(info['owner_payout'])))
+    if event.startswith('problem'):
+        details.append(('Problem', booking.problem_note))
+    if event == 'confirmed':
+        owner = info['owner']
+        details += [('Owner', owner['name']), ('Email', owner['email']), ('Phone', owner['phone']),
+                    ('Pickup address', info['pickup_address'])]
+    return [(label, value) for label, value in details if value]
 
 
-def send_payment_confirmation_email(booking, equipment, renter, payment_amount):
-    """Send payment confirmation email to renter"""
-    subject = f"Payment Confirmed: {equipment.name}"
-    
-    html_body = f"""
-    <html>
-        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <h2 style="color: #059669;">Payment Confirmed!</h2>
-                <p>Hi {renter.first_name},</p>
-                <p>Your payment has been successfully processed.</p>
-                
-                <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                    <h3 style="margin-top: 0; color: #059669;">Payment Details</h3>
-                    <p><strong>Amount Paid:</strong> ${payment_amount:.2f}</p>
-                    <p><strong>Equipment:</strong> {equipment.name}</p>
-                    <p><strong>Rental Period:</strong> {booking.start_date} to {booking.end_date}</p>
-                    <p><strong>Booking ID:</strong> #{booking.id}</p>
+def send_booking_email(booking, event):
+    """Tell someone what happened to a booking. A failed email never fails the request."""
+    try:
+        recipient, subject, message = BOOKING_EMAILS[event]
+        person = {'owner': booking.equipment.owner, 'renter': booking.renter}.get(recipient)
+        details = booking_email_details(booking, event, recipient)
+        rows = ''.join(f'<p><strong>{escape(label)}:</strong> {escape(value)}</p>' for label, value in details)
+        html_body = f"""
+        <html>
+            <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+                <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                    <h2 style="color: #059669;">{subject}</h2>
+                    <p>Hi {escape(person.first_name) if person else 'there'},</p>
+                    <p>{message}</p>
+                    <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">{rows}</div>
+                    <p><a href="{PLATFORM_URL}" style="color: #059669;">Open {PLATFORM_NAME}</a></p>
+                    <p style="color: #6b7280; font-size: 14px;">Support: {SUPPORT_EMAIL}</p>
                 </div>
-                
-                <div style="background-color: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                    <p style="margin: 0;"><strong>Security Deposit:</strong> ${booking.deposit_amount:.2f}</p>
-                    <p style="margin: 10px 0 0 0; font-size: 14px; color: #92400e;">
-                        Your deposit will be refunded after you return the equipment in good condition.
-                    </p>
-                </div>
-                
-                <p style="margin-top: 30px; color: #6b7280; font-size: 14px;">
-                    This is your payment receipt. Keep it for your records.
-                </p>
-            </div>
-        </body>
-    </html>
-    """
-    
-    return send_email(renter.email, subject, html_body)
+            </body>
+        </html>
+        """
+        text_body = '\n'.join([message, ''] + [f'{label}: {value}' for label, value in details]
+                              + ['', PLATFORM_URL, f'Support: {SUPPORT_EMAIL}'])
+        return send_email(person.email if person else SUPPORT_EMAIL, f'{subject}: {booking.equipment.name}', html_body, text_body)
+    except Exception as e:
+        print(f'Error sending booking email: {e}')
+        return False
 
 
 def send_new_message_notification_email(message, sender, receiver, equipment):
@@ -202,12 +140,12 @@ def send_new_message_notification_email(message, sender, receiver, equipment):
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
                 <h2 style="color: #059669;">New Message</h2>
                 <p>Hi {receiver.first_name},</p>
-                <p>You have a new message from {sender.first_name} {sender.last_name}:</p>
+                <p>You have a new message from {escape(sender.public_name)}:</p>
                 
                 <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                    <p><strong>About:</strong> {equipment.name}</p>
+                    <p><strong>About:</strong> {escape(equipment.name)}</p>
                     <p style="margin-top: 15px; padding: 15px; background-color: white; border-left: 4px solid #059669;">
-                        {message.message}
+                        {escape(message.message)}
                     </p>
                 </div>
                 
@@ -229,59 +167,6 @@ def send_new_message_notification_email(message, sender, receiver, equipment):
     """
     
     return send_email(receiver.email, subject, html_body)
-
-
-def send_booking_status_update_email(booking, equipment, renter, new_status):
-    """Send email when booking status changes"""
-    status_messages = {
-        'confirmed': 'Your booking has been confirmed!',
-        'active': 'Your rental is now active. Enjoy your adventure!',
-        'completed': 'Your rental has been completed. Thank you for using The Wild Share!',
-        'cancelled': 'Your booking has been cancelled.'
-    }
-    
-    subject = f"Booking Update: {equipment.name}"
-    message = status_messages.get(new_status, f'Your booking status has been updated to: {new_status}')
-    
-    html_body = f"""
-    <html>
-        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <h2 style="color: #059669;">Booking Status Update</h2>
-                <p>Hi {renter.first_name},</p>
-                <p>{message}</p>
-                
-                <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                    <p><strong>Equipment:</strong> {equipment.name}</p>
-                    <p><strong>Dates:</strong> {booking.start_date} to {booking.end_date}</p>
-                    <p><strong>Status:</strong> {new_status.upper()}</p>
-                    <p><strong>Booking ID:</strong> #{booking.id}</p>
-                </div>
-                
-                {'''
-                <div style="background-color: #dcfce7; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                    <p style="margin: 0;"><strong>Deposit Refund:</strong></p>
-                    <p style="margin: 10px 0 0 0; font-size: 14px;">
-                        Your security deposit of $''' + f"{booking.deposit_amount:.2f}" + ''' will be refunded within 2-3 business days.
-                    </p>
-                </div>
-                ''' if new_status == 'completed' else ''}
-                
-                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                    <p style="text-align: center;">
-                        <a href="{PLATFORM_URL}" 
-                           style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
-                            View Booking Details
-                        </a>
-                    </p>
-                </div>
-            </div>
-        </body>
-    </html>
-    """
-    
-    return send_email(renter.email, subject, html_body)
-
 
 
 def send_password_reset_email(to_email, reset_link):

@@ -3,8 +3,10 @@ import { Check, Zap, TrendingUp, Home, Gift } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { feeText, useRentalFee } from '../lib/bookings'
 
 const PricingPage = ({ user, onViewChange, onBoostClick }) => {
+  const fee = useRentalFee()
   const boostOptions = [
     {
       id: 'boost_7_days',
@@ -64,15 +66,15 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
         <div className="text-center mb-16">
           <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-6 py-2 rounded-full font-semibold mb-6">
             <Gift className="w-5 h-5" />
-            <span>Everything is FREE!</span>
+            <span>Free to Join and List</span>
           </div>
           
           <h1 className="text-5xl font-bold mb-4 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
             List for Free, Boost When You Want
           </h1>
           <p className="text-xl text-gray-600 mb-6 max-w-3xl mx-auto">
-            Create unlimited listings at no cost. Only pay when you want to boost your listing to the top. 
-            No subscriptions, no transaction fees, no hidden costs.
+            Create unlimited listings at no cost. Boost a listing to the top when you want more renters to see it. 
+            No subscriptions and no hidden costs. When an item rents, {feeText(fee)} comes out of your payout.
           </p>
           
           <div className="grid md:grid-cols-3 gap-4 max-w-4xl mx-auto mb-8">
@@ -83,12 +85,12 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
             </div>
             <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-green-500">
               <Check className="w-8 h-8 text-green-600 mx-auto mb-2" />
-              <h3 className="font-semibold mb-1">No Transaction Fees</h3>
-              <p className="text-sm text-gray-600">Keep 100% of your earnings, always</p>
+              <h3 className="font-semibold mb-1">{fee === null ? 'Small Service Fee' : `${fee}% Service Fee`}</h3>
+              <p className="text-sm text-gray-600">Taken from your payout, only when an item rents</p>
             </div>
             <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-green-500">
               <Check className="w-8 h-8 text-green-600 mx-auto mb-2" />
-              <h3 className="font-semibold mb-1">Pay Only to Boost</h3>
+              <h3 className="font-semibold mb-1">Boost When You Want</h3>
               <p className="text-sm text-gray-600">Boost individual listings when you need visibility</p>
             </div>
           </div>
@@ -96,7 +98,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
 
         {/* What's Free Section */}
         <div className="mb-16">
-          <h2 className="text-3xl font-bold text-center mb-8">Everything You Need, Completely Free</h2>
+          <h2 className="text-3xl font-bold text-center mb-8">Included With Every Free Account</h2>
           <Card className="max-w-4xl mx-auto">
             <CardContent className="pt-6">
               <div className="grid md:grid-cols-2 gap-6">
@@ -119,14 +121,14 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                     <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Profile Reviews</p>
-                      <p className="text-sm text-gray-600">Build your reputation</p>
+                      <p className="text-sm text-gray-600">Only from rentals paid on the site</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
                     <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold">Rental Contracts</p>
-                      <p className="text-sm text-gray-600">Legal protection included</p>
+                      <p className="font-semibold">Damage Cover</p>
+                      <p className="text-sm text-gray-600">The renter&apos;s card is on file, up to your deposit</p>
                     </div>
                   </div>
                 </div>
@@ -134,15 +136,15 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                   <div className="flex items-start gap-3">
                     <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold">50% Deposit Option</p>
-                      <p className="text-sm text-gray-600">Flexible payment for renters</p>
+                      <p className="font-semibold">Your Own Deposit</p>
+                      <p className="text-sm text-gray-600">You set it, and we charge it only for damage we approve</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
                     <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Secure Payments</p>
-                      <p className="text-sm text-gray-600">Stripe-powered processing</p>
+                      <p className="text-sm text-gray-600">We collect by card and pay you the day after pickup</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
@@ -155,8 +157,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                   <div className="flex items-start gap-3">
                     <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold">NO Transaction Fees</p>
-                      <p className="text-sm text-gray-600">Keep 100% of earnings</p>
+                      <p className="font-semibold">Clear Payouts</p>
+                      <p className="text-sm text-gray-600">See what you receive before you accept</p>
                     </div>
                   </div>
                 </div>
@@ -269,7 +271,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-gray-600">
-                  Renters find your gear, message you, and book. You keep 100% of earnings.
+                  Renters find your gear, message you, and book. We pay you the day after pickup.
                 </p>
               </CardContent>
             </Card>
@@ -315,8 +317,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
               </CardHeader>
               <CardContent>
                 <p className="text-gray-600">
-                  Yes! You can create unlimited listings, message renters, get reviews, and use rental contracts 
-                  completely free. We only charge when you choose to boost a listing for extra visibility.
+                  Yes! You can create unlimited listings, message renters and get reviews 
+                  completely free. You pay {feeText(fee)} only when an item rents, and boosts are optional.
                 </p>
               </CardContent>
             </Card>
@@ -327,8 +329,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
               </CardHeader>
               <CardContent>
                 <p className="text-gray-600">
-                  No! Unlike other platforms that take 10-20% of every rental, we charge ZERO transaction fees. 
-                  You keep 100% of what you earn. We only make money when you choose to boost listings.
+                  Yes, {feeText(fee)} on each rental. It covers card processing and support, and it comes out of your payout. 
+                  You see the exact amount you will receive before you accept a request.
                 </p>
               </CardContent>
             </Card>
@@ -389,8 +391,8 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
             <CardContent className="py-12">
               <h2 className="text-3xl font-bold mb-4">Start Listing for Free Today</h2>
               <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
-                Join hundreds of outdoor enthusiasts earning money from gear sitting in their garage. 
-                No subscriptions, no fees, just pure earnings.
+                Earn money from the gear sitting in your garage. 
+                No subscription needed.
               </p>
               <div className="flex gap-4 justify-center">
                 <Button 

@@ -42,7 +42,7 @@ class Review(db.Model):
             'owner_rating': self.owner_rating,
             'equipment_review': self.equipment_review,
             'owner_review': self.owner_review,
-            'reviewer_name': f"{self.reviewer.first_name} {self.reviewer.last_name}" if self.reviewer else None,
+            'reviewer_name': self.reviewer.public_name if self.reviewer else None,
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
 

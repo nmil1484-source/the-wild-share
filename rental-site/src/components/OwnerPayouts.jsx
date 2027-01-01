@@ -1,0 +1,58 @@
+import { useState, useEffect } from 'react'
+import { Button } from '@/components/ui/button.jsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.jsx'
+import { payoutsAPI } from '../lib/api'
+
+export default function OwnerPayouts() {
+  const [status, setStatus] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    payoutsAPI.getStatus()
+      .then(({ data }) => setStatus(data))
+      .catch(() => setError('We could not check your payout setup. Please refresh the page.'))
+  }, [])
+
+  const openStripe = async (request, field) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { data } = await request()
+      window.location.href = data[field]
+    } catch (err) {
+      setError(err.response?.data?.error || 'We could not open Stripe. Please try again.')
+      setBusy(false)
+    }
+  }
+
+  if (!status && !error) return null
+
+  const ready = status?.onboarding_complete
+  const inReview = status?.details_submitted && !ready
+
+  return (
+    <Card className={`mb-8 ${ready ? '' : 'border-amber-500 bg-amber-50'}`}>
+      <CardHeader>
+        <CardTitle>{ready ? 'Payouts are set up' : 'Set up payouts to accept bookings'}</CardTitle>
+        <CardDescription>
+          {ready && 'We pay you through Stripe the day after each pickup.'}
+          {inReview && 'Stripe is reviewing your details or needs more information. Renters cannot book your equipment until this is done.'}
+          {!ready && !inReview && 'Connect your bank account through Stripe. Renters cannot book your equipment until this is done.'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {ready ? (
+          <Button variant="outline" disabled={busy} onClick={() => openStripe(payoutsAPI.openDashboard, 'dashboard_url')}>
+            View Payouts on Stripe
+          </Button>
+        ) : (
+          <Button disabled={busy} onClick={() => openStripe(payoutsAPI.startSetup, 'onboarding_url')}>
+            {busy ? 'Opening Stripe...' : status?.has_account ? 'Continue Setup' : 'Connect Bank Account'}
+          </Button>
+        )}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
+  )
+}

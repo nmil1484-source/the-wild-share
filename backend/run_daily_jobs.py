@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""
+Expire old requests and pay owners. Run once a day, for example as a Railway cron job:
+
+    python backend/run_daily_jobs.py
+
+Running it twice is safe. It exits with an error if any booking failed, and tries again next time.
+"""
+import os
+import sys
+from datetime import datetime, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from src.main import app  # noqa: E402
+from src import rental_payments as money  # noqa: E402
+from src.models.booking import Booking  # noqa: E402
+from src.models.user import db  # noqa: E402
+from src.routes.bookings import send_request_if_held  # noqa: E402
+from src.site_time import today  # noqa: E402
+from src.utils.email_notifications import send_booking_email  # noqa: E402
+
+
+def process(booking):
+    """Do what is due for one locked booking. Returns the email to send, if any."""
+    now = datetime.utcnow()
+    if booking.status == 'unpaid':
+        # The card may have been held just before the browser closed
+        if send_request_if_held(booking, money.card_hold(booking)):
+            return 'requested'
+        if booking.status == 'unpaid' and booking.created_at < now - timedelta(days=money.UNPAID_DAYS):
+            money.release_hold(booking)
+            booking.status = 'expired'
+        return None
+    if booking.status == 'pending':
+        intent = money.card_hold(booking)
+        if intent.status == 'succeeded':
+            # Charged, but the server stopped before saving the acceptance
+            money.mark_charged(booking, intent)
+            return 'confirmed'
+        too_old = booking.held_at < now - timedelta(days=money.HOLD_DAYS)
+        if intent.status == 'canceled' or too_old or booking.start_date < today():
+            money.release_hold(booking)
+            booking.status = 'expired'
+            return 'expired'
+        return None
+    if money.payout_is_due(booking):
+        money.pay_owner(booking)
+        return 'owner_paid'
+    return None
+
+
+def run():
+    """Returns how many bookings failed"""
+    failures = 0
+    ids = [row.id for row in db.session.query(Booking.id).filter(
+        Booking.status.in_(('unpaid', 'pending')) | (Booking.paid_at.isnot(None) & Booking.owner_paid_at.is_(None)))]
+    for booking_id in ids:
+        try:
+            booking = db.session.get(Booking, booking_id, with_for_update=True, populate_existing=True)
+            email = process(booking) if booking else None
+            db.session.commit()
+            if email:
+                print(f'Booking {booking_id}: {email}')
+                send_booking_email(booking, email)
+        except Exception as e:
+            db.session.rollback()
+            failures += 1
+            print(f'Booking {booking_id} failed: {e}', file=sys.stderr)
+    return failures
+
+
+if __name__ == '__main__':
+    with app.app_context():
+        sys.exit(1 if run() else 0)
