@@ -2,15 +2,36 @@
 Database migrations for The Wild Share
 Runs automatically on application startup
 """
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from src.models.user import db
 import logging
 
 logger = logging.getLogger(__name__)
 
+def add_missing_columns():
+    """Add any model column the database doesn't have yet (create_all only creates whole tables)"""
+    inspector = inspect(db.engine)
+    quote = db.engine.dialect.identifier_preparer.quote
+    for table in db.metadata.sorted_tables:
+        existing = {column['name'] for column in inspector.get_columns(table.name)}
+        for column in table.columns:
+            if column.name in existing:
+                continue
+            ddl = f"ALTER TABLE {quote(table.name)} ADD COLUMN {quote(column.name)} {column.type.compile(db.engine.dialect)}"
+            try:
+                with db.engine.begin() as conn:
+                    conn.execute(text(ddl))
+                    if column.default is not None and column.default.is_scalar:
+                        # Fill existing rows with the value new rows get
+                        conn.execute(table.update().values({column.name: column.default.arg}))
+                logger.info(f"Added column {table.name}.{column.name}")
+            except Exception as e:
+                logger.error(f"Could not add column {table.name}.{column.name}: {e}")
+
 def run_migrations(app):
     """Run all pending database migrations"""
     with app.app_context():
+        add_missing_columns()
         try:
             with db.engine.connect() as conn:
                 # Migration 1: Add subscription fields to user table

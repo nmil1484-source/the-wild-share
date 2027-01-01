@@ -13,7 +13,10 @@ if not DATABASE_URL:
     sys.exit(1)
 
 # Email to make admin
-email = sys.argv[1] if len(sys.argv) > 1 else 'admin2@thewildshare.com'
+if len(sys.argv) != 2:
+    print("Usage: python backend/make_admin.py <email>")
+    sys.exit(1)
+email = sys.argv[1]
 
 # Create engine
 engine = create_engine(DATABASE_URL)
@@ -23,7 +26,7 @@ try:
         # Set user as admin
         print(f"Setting {email} as admin...")
         result = conn.execute(text("""
-            UPDATE users 
+            UPDATE "user" 
             SET is_admin = TRUE 
             WHERE email = :email
         """), {"email": email})

@@ -192,7 +192,6 @@ def get_equipment(equipment_id):
             'bio': owner.bio,
             'city': owner.city,
             'state': owner.state,
-            'phone': owner.phone if owner.phone else None,
             'member_since': owner.created_at.isoformat() if owner.created_at else None
         }
     

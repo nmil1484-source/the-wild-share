@@ -11,6 +11,9 @@ upload_bp = Blueprint('upload', __name__)
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
 @upload_bp.route('/upload/image', methods=['POST'])
 @jwt_required()
 def upload_image():
@@ -33,8 +36,13 @@ def upload_image():
             
             image_bytes = base64.b64decode(image_data)
             
+            file_extension = str(data.get('extension', 'jpg')).lower()
+            if file_extension not in ALLOWED_EXTENSIONS:
+                return jsonify({'error': 'Invalid file type. Allowed: png, jpg, jpeg, gif, webp'}), 400
+            if len(image_bytes) > MAX_IMAGE_BYTES:
+                return jsonify({'error': 'File too large. Maximum size is 5MB'}), 400
+            
             # Generate unique filename
-            file_extension = data.get('extension', 'jpg')
             filename = f"{user_id}_{uuid.uuid4().hex[:8]}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{file_extension}"
             filepath = os.path.join(UPLOAD_FOLDER, filename)
             
@@ -63,10 +71,9 @@ def upload_image():
         return jsonify({'error': 'No file selected'}), 400
     
     # Validate file type
-    allowed_extensions = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
     file_extension = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
     
-    if file_extension not in allowed_extensions:
+    if file_extension not in ALLOWED_EXTENSIONS:
         return jsonify({'error': 'Invalid file type. Allowed: png, jpg, jpeg, gif, webp'}), 400
     
     # Validate file size (max 5MB)
@@ -74,7 +81,7 @@ def upload_image():
     file_size = file.tell()
     file.seek(0)  # Reset file pointer
     
-    if file_size > 5 * 1024 * 1024:  # 5MB
+    if file_size > MAX_IMAGE_BYTES:
         return jsonify({'error': 'File too large. Maximum size is 5MB'}), 400
     
     try:
@@ -115,7 +122,6 @@ def upload_multiple_images():
         return jsonify({'error': 'Maximum 5 images allowed'}), 400
     
     uploaded_urls = []
-    allowed_extensions = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
     
     try:
         for file in files:
@@ -125,7 +131,7 @@ def upload_multiple_images():
             # Validate file type
             file_extension = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
             
-            if file_extension not in allowed_extensions:
+            if file_extension not in ALLOWED_EXTENSIONS:
                 continue
             
             # Validate file size (max 5MB)
@@ -133,7 +139,7 @@ def upload_multiple_images():
             file_size = file.tell()
             file.seek(0)  # Reset file pointer
             
-            if file_size > 5 * 1024 * 1024:  # 5MB
+            if file_size > MAX_IMAGE_BYTES:
                 continue
             
             # Generate unique filename

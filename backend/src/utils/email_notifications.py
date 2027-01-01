@@ -282,3 +282,29 @@ def send_booking_status_update_email(booking, equipment, renter, new_status):
     
     return send_email(renter.email, subject, html_body)
 
+
+
+def send_password_reset_email(to_email, reset_link):
+    """Send a password reset link"""
+    html_body = f"""
+    <html>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h2 style="color: #059669;">Reset Your Password</h2>
+                <p>You asked to reset your password for {PLATFORM_NAME}.</p>
+                <p style="text-align: center; margin: 30px 0;">
+                    <a href="{reset_link}"
+                       style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                        Reset Password
+                    </a>
+                </p>
+                <p style="color: #6b7280; word-break: break-all;">{reset_link}</p>
+                <p style="color: #6b7280; font-size: 14px;">
+                    This link expires in 15 minutes. If you didn't ask for it, ignore this email and your password stays the same.
+                </p>
+            </div>
+        </body>
+    </html>
+    """
+    text_body = f"Reset your {PLATFORM_NAME} password: {reset_link}\n\nThis link expires in 15 minutes."
+    return send_email(to_email, f"Reset Your Password - {PLATFORM_NAME}", html_body, text_body)

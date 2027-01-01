@@ -130,14 +130,31 @@ def confirm_payment():
     if not payments:
         return jsonify({'error': 'Payment not found'}), 404
     
+    booking = Booking.query.get(payments[0].booking_id)
+    if not booking or booking.renter_id != user_id:
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    # Ask Stripe whether the money actually arrived
+    try:
+        intent = stripe.PaymentIntent.retrieve(payment_intent_id)
+    except stripe.error.StripeError as e:
+        return jsonify({'error': 'Could not verify payment', 'message': str(e)}), 502
+    
+    if intent.status != 'succeeded':
+        return jsonify({'error': 'Payment has not completed'}), 400
+    
+    if all(payment.status != 'pending' for payment in payments):
+        return jsonify({
+            'message': 'Payment already confirmed',
+            'booking': booking.to_dict()
+        }), 200
+    
     # Update payment status
     for payment in payments:
         payment.status = 'completed'
     
     # Update booking status to confirmed
-    booking = Booking.query.get(payments[0].booking_id)
-    if booking:
-        booking.status = 'confirmed'
+    booking.status = 'confirmed'
     
     db.session.commit()
     
@@ -153,7 +170,7 @@ def confirm_payment():
     return jsonify({
         'message': 'Payment confirmed successfully',
         'note': 'Payment received! Owner will receive their payout (90% of rental cost) after you return the equipment and they confirm its condition.',
-        'booking': booking.to_dict() if booking else None
+        'booking': booking.to_dict()
     }), 200
 
 @payments_bp.route('/confirm-return', methods=['POST'])
