@@ -168,7 +168,7 @@ export const PrivacyPolicyView = ({ setCurrentView }) => (
 
       <div>
         <h2 className="text-2xl font-bold text-emerald-700 border-b border-slate-300 pb-2 mb-3">9. Contact Us</h2>
-        <p>If you have any questions about this Privacy Policy, please contact us at privacy@thewildshare.com.</p>
+        <p>If you have any questions about this Privacy Policy, please contact us at support@thewildshare.com.</p>
       </div>
 
       <div className="text-center mt-8">

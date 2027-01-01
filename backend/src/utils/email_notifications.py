@@ -12,7 +12,7 @@ ses_client = boto3.client(
     aws_secret_access_key=os.environ.get('AWS_SECRET_ACCESS_KEY')
 )
 
-SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'thewildshare@gmail.com')
+SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'support@thewildshare.com')
 PLATFORM_NAME = "The Wild Share"
 PLATFORM_URL = os.environ.get('PLATFORM_URL', 'https://thewildshare.com')
 
@@ -41,7 +41,7 @@ def send_email(to_email, subject, html_body, text_body=None):
         return False
 
 
-SUPPORT_EMAIL = os.environ.get('SUPPORT_EMAIL', 'thewildshare@gmail.com')
+SUPPORT_EMAIL = os.environ.get('SUPPORT_EMAIL', 'support@thewildshare.com')
 
 # event -> (who gets it, subject, message)
 BOOKING_EMAILS = {

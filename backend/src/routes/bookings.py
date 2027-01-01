@@ -16,7 +16,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from src.models.user import db, User
-from src.models.equipment import Equipment
+from src.models.equipment import BlockedDay, Equipment
 from src.models.booking import Booking
 from src import rental_payments as money
 from src.pricing import MAX_RENTAL_DAYS, rental_price
@@ -38,14 +38,14 @@ TRANSITIONS = {
 }
 
 
-def parse_dates(values):
+def parse_dates(values, allow_same_day=False):
     """Return (start, end, None) or (None, None, error message)"""
     try:
         start = datetime.strptime(values['start_date'], '%Y-%m-%d').date()
         end = datetime.strptime(values['end_date'], '%Y-%m-%d').date()
     except (KeyError, TypeError, ValueError):
         return None, None, 'Choose a start date and an end date'
-    if start >= end:
+    if start > end or (start == end and not allow_same_day):
         return None, None, 'End date must be after start date'
     if start < today():
         return None, None, 'Start date cannot be in the past'
@@ -66,6 +66,17 @@ def overlapping(equipment_id, start, end, *conditions):
 def is_booked(equipment_id, start, end):
     """Only accepted bookings hold dates. Several people can ask for the same ones."""
     return overlapping(equipment_id, start, end, Booking.status.in_(BOOKED_STATUSES)) is not None
+
+
+def is_open(equipment_id, start, end):
+    """Whether people can ask for these dates: not booked, and not blocked by the owner"""
+    blocked = BlockedDay.query.filter(BlockedDay.equipment_id == equipment_id, BlockedDay.day.between(start, end))
+    return not is_booked(equipment_id, start, end) and blocked.first() is None
+
+
+def can_take_bookings(equipment):
+    owner = equipment.owner
+    return bool(equipment.is_available and equipment.is_public and owner.stripe_account_id and owner.stripe_onboarding_complete)
 
 
 def payment_error(error):
@@ -107,7 +118,7 @@ def get_estimate(equipment_id):
         'deposit_amount': equipment.security_deposit or 0,
         'fee_percent': money.RENTAL_FEE_PERCENT,
         'owner_payout': money.payout_after_fee(total, money.RENTAL_FEE_PERCENT),
-        'available': not is_booked(equipment_id, start, end)
+        'available': is_open(equipment_id, start, end)
     }), 200
 
 
@@ -125,14 +136,13 @@ def create_booking():
     if not equipment:
         return jsonify({'error': 'Equipment not found'}), 404
     
-    if not equipment.is_available:
+    if not equipment.is_available or not equipment.is_public:
         return jsonify({'error': 'Equipment is not available'}), 400
     
     if equipment.owner_id == user_id:
         return jsonify({'error': 'You cannot book your own equipment'}), 400
     
-    owner = equipment.owner
-    if owner.is_banned or not owner.stripe_account_id or not owner.stripe_onboarding_complete:
+    if not can_take_bookings(equipment):
         return jsonify({'error': 'This owner has not finished setting up payments yet, so this item cannot be booked.'}), 400
     
     renter = db.session.get(User, user_id)
@@ -144,8 +154,8 @@ def create_booking():
     if error:
         return jsonify({'error': error}), 400
     
-    if is_booked(equipment.id, start, end):
-        return jsonify({'error': 'Equipment is already booked for these dates'}), 400
+    if not is_open(equipment.id, start, end):
+        return jsonify({'error': 'This item is not available for some of these dates'}), 400
     
     if overlapping(equipment.id, start, end, Booking.renter_id == user_id, Booking.status == 'pending'):
         return jsonify({'error': 'You already asked for these dates. The owner has not answered yet.'}), 400
@@ -185,7 +195,7 @@ def send_request_if_held(booking, intent):
     """Pass the request to the owner once Stripe says the card is held. The caller commits and emails."""
     if booking.status != 'unpaid' or intent is None or intent.status != 'requires_capture':
         return False
-    if booking.start_date < today() or is_booked(booking.equipment_id, booking.start_date, booking.end_date):
+    if booking.start_date < today() or not is_open(booking.equipment_id, booking.start_date, booking.end_date):
         money.release_hold(booking)
         booking.status = 'cancelled'
         return False
