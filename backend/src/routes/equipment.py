@@ -4,7 +4,10 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src.models.user import db, User
 from src.models.equipment import Equipment
+from src.models.review import Review
 from src.rental_payments import has_unfinished_money
+from src.routes.bookings import can_take_bookings
+from src.routes.messages import hide_contact_details
 from datetime import datetime
 from sqlalchemy import or_, and_, case, func
 
@@ -19,7 +22,8 @@ def location_problem(data):
 
 
 def to_owner_dict(equipment):
-    return {**equipment.to_dict(), 'pickup_address': equipment.pickup_address}
+    return {**equipment.to_dict(), 'pickup_address': equipment.pickup_address,
+            'rejection_reason': equipment.rejection_reason if equipment.approval_status == 'rejected' else None}
 
 
 @equipment_bp.route('/equipment', methods=['GET'])
@@ -40,7 +44,7 @@ def get_all_equipment():
     """
     
     # Start with base query for available equipment
-    query = Equipment.query.filter_by(is_available=True)
+    query = Equipment.listed()
     
     # Search functionality
     search_term = request.args.get('search', '').strip()
@@ -126,8 +130,7 @@ def search_equipment():
     search_pattern = f"%{search_term}%"
     
     # Search in equipment names
-    equipment_matches = Equipment.query.filter(
-        Equipment.is_available == True,
+    equipment_matches = Equipment.listed().filter(
         Equipment.name.ilike(search_pattern)
     ).limit(10).all()
     
@@ -152,23 +155,18 @@ def get_filter_options():
     """
     
     # Get all unique categories
-    categories = db.session.query(Equipment.category).filter(
-        Equipment.is_available == True
-    ).distinct().all()
+    categories = Equipment.listed().with_entities(Equipment.category).distinct().all()
     categories = [cat[0] for cat in categories if cat[0]]
     
     # Get price range
-    price_stats = db.session.query(
+    price_stats = Equipment.listed().with_entities(
         func.min(Equipment.daily_price).label('min_price'),
         func.max(Equipment.daily_price).label('max_price'),
         func.avg(Equipment.daily_price).label('avg_price')
-    ).filter(Equipment.is_available == True).first()
+    ).first()
     
     # Get available locations (cities and states)
-    locations = db.session.query(
-        User.city, User.state
-    ).join(Equipment, Equipment.owner_id == User.id).filter(
-        Equipment.is_available == True,
+    locations = Equipment.listed().join(Equipment.owner).with_entities(User.city, User.state).filter(
         User.city.isnot(None),
         User.state.isnot(None)
     ).distinct().all()
@@ -190,29 +188,28 @@ def get_filter_options():
     }), 200
 
 @equipment_bp.route('/equipment/<int:equipment_id>', methods=['GET'])
+@jwt_required(optional=True)
 def get_equipment(equipment_id):
     """Get a specific equipment item with owner details"""
-    equipment = Equipment.query.get(equipment_id)
+    equipment = db.session.get(Equipment, equipment_id)
     
-    if not equipment:
+    if not equipment or not (equipment.is_public or get_jwt_identity() == str(equipment.owner_id)):
         return jsonify({'error': 'Equipment not found'}), 404
     
-    # Get equipment data
+    owner = equipment.owner
+    rating, review_count = db.session.query(
+        func.avg(Review.owner_rating), func.count(Review.id)
+    ).filter(Review.reviewee_id == owner.id).one()
+    
     equipment_data = equipment.to_dict()
-    
-    # Add owner information
-    owner = User.query.get(equipment.owner_id)
-    if owner:
-        equipment_data['owner'] = {
-            'id': owner.id,
-            'name': owner.public_name,
-            'profile_image_url': owner.profile_image_url,
-            'bio': owner.bio,
-            'city': owner.city,
-            'state': owner.state,
-            'member_since': owner.created_at.isoformat() if owner.created_at else None
-        }
-    
+    equipment_data['can_book'] = can_take_bookings(equipment)
+    equipment_data['owner'].update(
+        bio=hide_contact_details(owner.bio or ''),
+        city=owner.city,
+        state=owner.state,
+        average_rating=round(float(rating), 1) if rating else 0,
+        review_count=review_count
+    )
     return jsonify(equipment_data), 200
 
 @equipment_bp.route('/equipment', methods=['POST'])

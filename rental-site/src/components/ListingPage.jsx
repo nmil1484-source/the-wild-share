@@ -1,0 +1,306 @@
+import { useState, useEffect, useCallback } from 'react'
+import { format, parseISO } from 'date-fns'
+import { Button } from '@/components/ui/button.jsx'
+import { Badge } from '@/components/ui/badge.jsx'
+import { Calendar } from '@/components/ui/calendar.jsx'
+import { Card, CardContent } from '@/components/ui/card.jsx'
+import { ChevronLeft, Shield, Share2, User } from 'lucide-react'
+import PhotoGallery from './PhotoGallery'
+import { PriceSummary } from './BookingRequestDialog'
+import { Rating, Stars } from './Stars'
+import { bookingsAPI, equipmentAPI, reviewsAPI } from '../lib/api'
+import { CANCELLATION_RULES, errorText, money } from '../lib/bookings'
+import { categoryName } from '../lib/categories'
+
+const iso = (day) => format(day, 'yyyy-MM-dd')
+const nice = (day) => format(day, 'MMM d, yyyy')
+
+/** What the chosen dates cost, and whether they are free */
+function useEstimate(itemId, from, to) {
+  const [result, setResult] = useState({})
+  const start = from && iso(from)
+  const end = to && iso(to)
+  useEffect(() => {
+    setResult({})
+    if (!start || !end || start === end) return
+    let active = true
+    bookingsAPI.getEstimate(itemId, start, end)
+      .then(({ data }) => { if (active) setResult({ estimate: data }) })
+      .catch((err) => { if (active) setResult({ error: errorText(err, 'We could not work out the price. Please try again.') }) })
+    return () => { active = false }
+  }, [itemId, start, end])
+  return result
+}
+
+function BookingBox({ item, blockedDates, signedIn, onRequest, onMessage }) {
+  const [range, setRange] = useState()
+  const { estimate, error } = useEstimate(item.id, range?.from, range?.to)
+  const ready = range?.from && range?.to && iso(range.from) !== iso(range.to)
+
+  return (
+    <div className="space-y-4">
+      {item.can_book ? (
+        <>
+          <p className="text-sm" aria-live="polite">
+            {ready
+              ? <><strong>{nice(range.from)}</strong> to <strong>{nice(range.to)}</strong></>
+              : range?.from ? 'Now choose your return date' : 'Choose your pickup date'}
+          </p>
+          <Calendar
+            mode="range"
+            min={1}
+            selected={range}
+            onSelect={setRange}
+            excludeDisabled
+            disabled={[{ before: new Date() }, ...blockedDates.map(parseISO)]}
+          />
+          {range?.from && <button className="text-sm underline" onClick={() => setRange(undefined)}>Clear dates</button>}
+          {estimate && <PriceSummary price={estimate} />}
+          {estimate && !estimate.available && <p role="alert" className="text-sm text-destructive">This item is not available for some of these dates.</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <Button
+            className="w-full bg-emerald-600 hover:bg-emerald-700"
+            disabled={signedIn && !estimate?.available}
+            onClick={() => onRequest(item, ready ? { start: iso(range.from), end: iso(range.to) } : null)}
+          >
+            {signedIn ? 'Request to Book' : 'Sign In to Book'}
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">You are charged only if the owner accepts.</p>
+        </>
+      ) : (
+        <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3">
+          This item can&apos;t be booked yet. You can message the owner to ask when it will be ready.
+        </p>
+      )}
+      <Button variant="outline" className="w-full" onClick={() => onMessage(item, item.owner)}>Message Owner</Button>
+    </div>
+  )
+}
+
+/** The owner's own calendar: pick days, then block them or open them again */
+function OwnerCalendar({ item, dates, onChange }) {
+  const [range, setRange] = useState()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
+  const own = new Set(dates.blocked_by_owner)
+
+  const save = async (blocked) => {
+    setSaving(true)
+    setError(null)
+    try {
+      const { data } = await equipmentAPI.setBlockedDates(item.id, iso(range.from), iso(range.to || range.from), blocked)
+      onChange(data)
+      setRange(undefined)
+    } catch (err) {
+      setError(errorText(err, 'We could not save these dates. Please try again.'))
+    }
+    setSaving(false)
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h3 className="font-semibold">Your calendar</h3>
+        <p className="text-sm text-muted-foreground">Choose a day, or a first and last day, then block the days you need the item yourself.</p>
+      </div>
+      <Calendar
+        mode="range"
+        selected={range}
+        onSelect={setRange}
+        disabled={{ before: new Date() }}
+        modifiers={{ blocked: dates.blocked_by_owner.map(parseISO), booked: dates.blocked_dates.filter((day) => !own.has(day)).map(parseISO) }}
+        modifiersClassNames={{ blocked: '[&>button]:bg-slate-300 [&>button]:text-slate-900 [&>button]:line-through', booked: '[&>button]:bg-amber-200 [&>button]:text-amber-950' }}
+      />
+      <div className="flex gap-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-slate-300" />Blocked by you</span>
+        <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-amber-200" />Booked</span>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2">
+        <Button className="flex-1" disabled={saving || !range?.from} onClick={() => save(true)}>Block Days</Button>
+        <Button className="flex-1" variant="outline" disabled={saving || !range?.from} onClick={() => save(false)}>Open Days</Button>
+      </div>
+      {!item.can_book && (
+        <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3">
+          People can&apos;t book this yet. Connect your bank account under My Equipment so you can be paid.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Reviews({ reviews }) {
+  const [showAll, setShowAll] = useState(false)
+  if (reviews.length === 0) {
+    return <p className="text-muted-foreground">No reviews yet. Only people who rented and paid here can leave one.</p>
+  }
+  return (
+    <div className="space-y-6">
+      {(showAll ? reviews : reviews.slice(0, 4)).map((review) => (
+        <div key={review.id} className="space-y-1">
+          <div className="flex items-center gap-3">
+            <span className="font-semibold">{review.reviewer_name}</span>
+            <span className="text-sm text-muted-foreground">{format(parseISO(review.created_at), 'MMMM yyyy')}</span>
+          </div>
+          <Stars value={review.equipment_rating} />
+          {review.equipment_review && <p className="whitespace-pre-line break-words">{review.equipment_review}</p>}
+          {review.owner_review && <p className="whitespace-pre-line break-words text-muted-foreground">About the owner: {review.owner_review}</p>}
+        </div>
+      ))}
+      {reviews.length > 4 && !showAll && (
+        <Button variant="outline" onClick={() => setShowAll(true)}>Show all {reviews.length} reviews</Button>
+      )}
+    </div>
+  )
+}
+
+function OwnerCard({ owner }) {
+  return (
+    <div className="flex gap-4">
+      {owner.profile_image_url ? (
+        <img src={owner.profile_image_url} alt="" className="h-14 w-14 rounded-full object-cover" />
+      ) : (
+        <div className="h-14 w-14 shrink-0 rounded-full bg-slate-200 flex items-center justify-center"><User className="h-6 w-6 text-slate-500" /></div>
+      )}
+      <div className="space-y-1 min-w-0">
+        <p className="font-semibold">Owned by {owner.name}</p>
+        <div className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          <Rating value={owner.average_rating} count={owner.review_count} />
+          {owner.is_identity_verified && <span className="flex items-center gap-1"><Shield className="h-4 w-4 text-emerald-600" />Identity verified</span>}
+          {owner.member_since && <span>Member since {new Date(owner.member_since).getFullYear()}</span>}
+        </div>
+        {owner.bio && <p className="whitespace-pre-line break-words">{owner.bio}</p>}
+      </div>
+    </div>
+  )
+}
+
+/** One listing, at its own address. `version` changes when a booking may have taken some days. */
+export default function ListingPage({ listingId, user, version, onBack, onRequest, onMessage }) {
+  const [item, setItem] = useState(null)
+  const [dates, setDates] = useState({ blocked_dates: [] })
+  const [reviews, setReviews] = useState([])
+  const [problem, setProblem] = useState(null)
+  const [copied, setCopied] = useState(false)
+  const userId = user?.id
+
+  const load = useCallback(async () => {
+    try {
+      const [listing, calendar, reviewList] = await Promise.all([
+        equipmentAPI.getById(listingId), equipmentAPI.getBlockedDates(listingId), reviewsAPI.getEquipmentReviews(listingId)
+      ])
+      setItem(listing.data)
+      setDates(calendar.data)
+      setReviews(reviewList.data.reviews)
+      setProblem(null)
+    } catch (err) {
+      setProblem(err.response?.status === 404 ? 'This listing is no longer available.' : 'We could not load this listing. Please try again.')
+    }
+  }, [listingId])
+
+  // The owner's answer differs from a visitor's, so signing in or out loads it again
+  useEffect(() => { load() }, [load, userId, version])
+
+  useEffect(() => {
+    if (!item) return
+    const before = document.title
+    document.title = `${item.name} | The Wild Share`
+    return () => { document.title = before }
+  }, [item])
+
+  const share = async () => {
+    const link = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: item.name, url: link })
+      } else {
+        await navigator.clipboard.writeText(link)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+      }
+    } catch (err) {
+      // Closing the share sheet is not a failure
+      if (err.name !== 'AbortError') window.prompt('Copy this link', link)
+    }
+  }
+
+  const back = (
+    <Button variant="ghost" size="sm" className="-ml-3 mb-4" onClick={onBack}><ChevronLeft className="h-4 w-4 mr-1" />All equipment</Button>
+  )
+  if (problem) return <div>{back}<p role="alert" className="text-center py-12 text-muted-foreground">{problem}</p></div>
+  if (!item) return <div>{back}<p className="text-center py-12 text-muted-foreground">Loading...</p></div>
+
+  const isOwner = dates.blocked_by_owner && item.owner_id === userId
+  const prices = [['Day', item.daily_price], ['Week', item.weekly_price], ['Month', item.monthly_price]].filter(([, price]) => price)
+
+  return (
+    <div className="max-w-6xl mx-auto">
+      {back}
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div className="min-w-0">
+          <h2 className="text-3xl font-bold break-words">{item.name}</h2>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+            <Rating value={item.average_rating} count={reviews.length} />
+            {item.location && <span>📍 {item.location}</span>}
+            <Badge className="bg-emerald-600">{categoryName(item.category)}</Badge>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" onClick={share}><Share2 className="h-4 w-4 mr-2" />{copied ? 'Link copied' : 'Share'}</Button>
+      </div>
+
+      <PhotoGallery photos={item.image_urls} name={item.name} />
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_24rem]">
+        <div className="space-y-8 min-w-0 order-2 lg:order-1">
+          <section>
+            <h3 className="text-xl font-semibold mb-2">About this item</h3>
+            <p className="whitespace-pre-line break-words">{item.description}</p>
+            {item.capacity_spec && <p className="mt-3 break-words"><strong>Specs:</strong> {item.capacity_spec}</p>}
+          </section>
+          {item.owner && <section className="border-t pt-8"><OwnerCard owner={item.owner} /></section>}
+          <section className="border-t pt-8">
+            <h3 className="text-xl font-semibold mb-4">Reviews</h3>
+            <Reviews reviews={reviews} />
+          </section>
+          <section className="border-t pt-8 grid gap-6 sm:grid-cols-2 text-sm">
+            <div>
+              <h3 className="text-base font-semibold mb-2">If you cancel</h3>
+              <ul className="space-y-1">
+                {CANCELLATION_RULES.map(([when, refund]) => (
+                  <li key={when} className="flex justify-between gap-4"><span>{when}</span><span className="text-right">{refund}</span></li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-base font-semibold mb-2">Pickup and deposit</h3>
+              <p>You get the pickup address and the owner&apos;s contact details once the owner accepts and your card is charged.</p>
+              <p className="mt-2">
+                {item.security_deposit > 0
+                  ? `The deposit is ${money(item.security_deposit)}. It is not charged up front, only for damage we approve.`
+                  : 'The owner does not ask for a deposit.'}
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <aside className="order-1 lg:order-2">
+          <Card className="lg:sticky lg:top-6">
+            <CardContent className="space-y-4">
+              <div className="flex gap-6">
+                {prices.map(([unit, price]) => (
+                  <div key={unit}>
+                    <p className="text-xl font-bold text-emerald-600">${price}</p>
+                    <p className="text-xs text-muted-foreground">per {unit.toLowerCase()}</p>
+                  </div>
+                ))}
+              </div>
+              {isOwner
+                ? <OwnerCalendar item={item} dates={dates} onChange={setDates} />
+                : <BookingBox key={item.id} item={item} blockedDates={dates.blocked_dates} signedIn={!!user} onRequest={onRequest} onMessage={onMessage} />}
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </div>
+  )
+}

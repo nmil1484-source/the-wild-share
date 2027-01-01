@@ -39,6 +39,8 @@ export const equipmentAPI = {
   update: (id, data) => api.put(`/equipment/${id}`, data),
   delete: (id) => api.delete(`/equipment/${id}`),
   getMyEquipment: () => api.get('/my-equipment'),
+  getBlockedDates: (id) => api.get(`/equipment/${id}/blocked-dates`),
+  setBlockedDates: (id, startDate, endDate, blocked) => api.put(`/equipment/${id}/blocked-dates`, { start_date: startDate, end_date: endDate, blocked }),
 };
 
 // Bookings API

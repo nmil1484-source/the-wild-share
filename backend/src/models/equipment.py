@@ -1,6 +1,12 @@
-from src.models.user import db
+from src.models.user import db, User
 from datetime import datetime
 import json
+
+class BlockedDay(db.Model):
+    """A day the owner does not rent the item out"""
+    equipment_id = db.Column(db.Integer, db.ForeignKey('equipment.id'), primary_key=True)
+    day = db.Column(db.Date, primary_key=True)
+
 
 class Equipment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -38,6 +44,21 @@ class Equipment(db.Model):
     
     # Relationships
     bookings = db.relationship('Booking', backref='equipment', lazy=True, cascade='all, delete-orphan')
+    blocked_days = db.relationship('BlockedDay', lazy=True, cascade='all, delete-orphan')
+
+    @property
+    def is_public(self):
+        """Listings we rejected, and those of banned owners, are hidden from everyone else"""
+        return self.approval_status != 'rejected' and not self.owner.is_banned
+
+    @classmethod
+    def listed(cls):
+        """The listings people can browse. Keep in step with is_public."""
+        return cls.query.filter(
+            cls.is_available.is_(True),
+            cls.approval_status.is_distinct_from('rejected'),
+            cls.owner.has(User.is_banned.isnot(True))
+        )
 
     def __repr__(self):
         return f'<Equipment {self.name}>'
@@ -76,6 +97,7 @@ class Equipment(db.Model):
             'location': self.location,
             'security_deposit': self.security_deposit,
             'is_available': self.is_available,
+            'average_rating': self.average_rating or 0,
             'is_boosted': bool(self.is_boosted and self.boost_expires_at and self.boost_expires_at > now),
             'boost_expires_at': self.boost_expires_at.isoformat() if self.boost_expires_at else None,
             'is_homepage_featured': bool(self.is_homepage_featured and self.homepage_featured_expires_at

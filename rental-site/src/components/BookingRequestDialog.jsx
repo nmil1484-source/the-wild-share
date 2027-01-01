@@ -9,7 +9,7 @@ import { CANCELLATION_RULES, errorText, money } from '../lib/bookings'
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
 
-function PriceSummary({ price }) {
+export function PriceSummary({ price }) {
   return (
     <div className="bg-muted p-4 rounded-lg space-y-2 text-sm">
       <div className="flex justify-between font-semibold">
@@ -28,10 +28,10 @@ function PriceSummary({ price }) {
   )
 }
 
-/** Pick dates, then add a card. Pass `booking` to finish one that still needs a card. */
-export default function BookingRequestDialog({ equipment, booking: unfinished, onClose, onSent }) {
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+/** Check the dates and price, then add a card. Pass `booking` to finish one that still needs a card. */
+export default function BookingRequestDialog({ equipment, dates, booking: unfinished, onClose, onSent }) {
+  const [startDate, setStartDate] = useState(dates?.start || '')
+  const [endDate, setEndDate] = useState(dates?.end || '')
   const [estimate, setEstimate] = useState(null)
   const [booking, setBooking] = useState(unfinished || null)
   const [error, setError] = useState(null)
@@ -93,7 +93,7 @@ export default function BookingRequestDialog({ equipment, booking: unfinished, o
 
             {estimate && <PriceSummary price={estimate} />}
             {estimate && !estimate.available && (
-              <p role="alert" className="text-sm text-destructive">This item is already booked for some of these dates.</p>
+              <p role="alert" className="text-sm text-destructive">This item is not available for some of these dates.</p>
             )}
 
             <div className="border border-emerald-200 bg-emerald-50 rounded-lg p-4 text-sm space-y-2">

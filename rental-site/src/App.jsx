@@ -14,8 +14,12 @@ import BookingRequestDialog from './components/BookingRequestDialog'
 import OwnerBookings from './components/OwnerBookings'
 import Messages from './components/Messages'
 import OwnerPayouts from './components/OwnerPayouts'
+import EquipmentCard from './components/EquipmentCard'
+import ListingPage from './components/ListingPage'
 import ReportDialog from './components/ReportDialog'
 import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, feeText, money, useRentalFee } from './lib/bookings'
+import { categories } from './lib/categories'
+import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
 import AdminDashboard from './components/AdminDashboard'
 import PricingPage from './components/PricingPage'
 import BoostSelectionModal from './components/BoostSelectionModal'
@@ -30,9 +34,17 @@ const canReportProblem = (booking) =>
   ['confirmed', 'active', 'completed'].includes(booking.status) && !booking.owner_paid &&
   !booking.problem_status && booking.start_date <= localToday()
 
+function savedUser() {
+  try {
+    return JSON.parse(localStorage.getItem('user'))
+  } catch {
+    return null
+  }
+}
+
 function App() {
   const [selectedCategory, setSelectedCategory] = useState('all')
-  const [user, setUser] = useState(null)
+  const [user, setUser] = useState(savedUser)
   const [equipment, setEquipment] = useState([])
   const [myEquipment, setMyEquipment] = useState([])
   const [myBookings, setMyBookings] = useState([])
@@ -41,13 +53,12 @@ function App() {
   const [resetToken, setResetToken] = useState('')
   const [resetEmail, setResetEmail] = useState('')
   const [loading, setLoading] = useState(false)
-  const [currentView, setCurrentView] = useState('home')
+  const { currentView, listingId, setCurrentView, openListing } = useNavigation()
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [editingEquipment, setEditingEquipment] = useState(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [locationFilter, setLocationFilter] = useState('all')
-  const [carouselIndexes, setCarouselIndexes] = useState({}) // Track current image for each equipment
 
   // Auth form state
   const [authForm, setAuthForm] = useState({
@@ -93,7 +104,8 @@ function App() {
   const [profileImage, setProfileImage] = useState(null)
   const [profileImagePreview, setProfileImagePreview] = useState('')
 
-  const [selectedEquipment, setSelectedEquipment] = useState(null)
+  const [bookingRequest, setBookingRequest] = useState(null) // { equipment, dates }
+  const [bookingVersion, setBookingVersion] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const [startConversation, setStartConversation] = useState(null)
   const [unpaidBooking, setUnpaidBooking] = useState(null)
@@ -118,15 +130,6 @@ function App() {
     homepage_featured: { name: 'Homepage Featured', price: 19.99, duration_days: 7 }
   })
 
-  const categories = [
-    { id: 'all', name: 'All Equipment', icon: Mountain },
-    { id: 'bikes', name: 'Bikes & Racks', icon: Bike },
-    { id: 'water', name: 'Water Sports', icon: Droplet },
-    { id: 'camping', name: 'Camping', icon: Tent },
-    { id: 'power', name: 'Power & Solar', icon: Zap },
-    { id: 'gear', name: 'Gear & Accessories', icon: Backpack }
-  ]
-
   const features = [
     {
       icon: Calendar,
@@ -148,18 +151,7 @@ function App() {
   // Load user and equipment on mount
   useEffect(() => {
     const token = localStorage.getItem('access_token')
-    const savedUser = localStorage.getItem('user')
-    
-    // Load user from localStorage first for immediate display
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser))
-      } catch (e) {
-        console.error('Failed to parse saved user:', e)
-      }
-    }
-    
-    // Then refresh from API if we have a token
+    // Refresh the saved user from the API if we have a token
     if (token) {
       loadUser()
     }
@@ -209,14 +201,15 @@ function App() {
       handleBoostSuccess(sessionId)
       // Clean up URL
       window.history.replaceState({}, document.title, '/equipment')
+      setCurrentView('equipment')
     }
   }, [])
 
   // Back from Stripe bank setup
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('payouts')) {
+      window.history.replaceState({}, document.title, '/equipment')
       setCurrentView('equipment')
-      window.history.replaceState({}, document.title, '/')
     }
   }, [])
 
@@ -432,20 +425,6 @@ function App() {
     setImagePreviewUrls(newPreviews)
   }
 
-  const handleCarouselNext = (equipmentId, totalImages) => {
-    setCarouselIndexes(prev => ({
-      ...prev,
-      [equipmentId]: ((prev[equipmentId] || 0) + 1) % totalImages
-    }))
-  }
-
-  const handleCarouselPrev = (equipmentId, totalImages) => {
-    setCarouselIndexes(prev => ({
-      ...prev,
-      [equipmentId]: ((prev[equipmentId] || 0) - 1 + totalImages) % totalImages
-    }))
-  }
-
   const handleProfileImageSelect = (e) => {
     const file = e.target.files[0]
     if (!file) return
@@ -604,26 +583,23 @@ function App() {
     }
   }
 
-  const handleCreateBooking = async (equipmentId) => {
+  const startBooking = (item, dates) => {
     if (!user) {
-      alert('Please sign in to book equipment')
       setShowAuthDialog(true)
       return
     }
-
-    setSelectedEquipment(filteredEquipment.find(e => e.id === equipmentId))
+    setBookingRequest({ equipment: item, dates })
   }
 
   const closeBookingDialog = () => {
-    setSelectedEquipment(null)
+    setBookingRequest(null)
     setUnpaidBooking(null)
+    setBookingVersion((version) => version + 1)
     if (user) loadMyBookings()
   }
 
   const handleRequestSent = () => {
-    setSelectedEquipment(null)
-    setUnpaidBooking(null)
-    loadMyBookings()
+    closeBookingDialog()
     setCurrentView('bookings')
   }
 
@@ -797,9 +773,7 @@ function App() {
     })
 
   // If admin view, show admin dashboard only
-  console.log('Current view:', currentView, 'User:', user, 'Is admin:', user?.is_admin);
   if (currentView === 'admin' && user && user.is_admin) {
-    console.log('Rendering AdminDashboard');
     return <AdminDashboard user={user} onLogout={handleLogout} />
   }
 
@@ -860,7 +834,7 @@ function App() {
                   <span>{user.first_name}</span>
                 </button>
                 {user.is_admin && (
-                  <Button variant="outline" className="text-white border-white hover:bg-white/20" onClick={() => { console.log('Admin button clicked, setting view to admin'); setCurrentView('admin'); }}>
+                  <Button variant="outline" className="text-white border-white hover:bg-white/20" onClick={() => setCurrentView('admin')}>
                     <Shield className="h-4 w-4 mr-2" />
                     Admin
                   </Button>
@@ -1079,45 +1053,32 @@ function App() {
                   </Button>
                 </div>
                 <div className="grid md:grid-cols-3 gap-6">
-                  {[...equipment].sort((a, b) => b.is_homepage_featured - a.is_homepage_featured).slice(0, 6).map((item) => {
-                    const images = item.image_urls && item.image_urls.length > 0 ? item.image_urls : (item.image_url ? [item.image_url] : [])
-                    return (
-                      <Card key={item.id} className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer" onClick={() => { setCurrentView('browse'); }}>
-                        <div className="aspect-video bg-slate-200 relative">
-                          {images.length > 0 ? (
-                            <img src={images[0]} alt={item.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <Mountain className="h-16 w-16 text-slate-400" />
-                            </div>
-                          )}
-                          {(item.is_homepage_featured || item.is_boosted) && (
-                            <Badge className="absolute top-2 left-2 bg-amber-500 text-black">Promoted</Badge>
-                          )}
-                          <Badge className="absolute top-2 right-2 bg-emerald-600">
-                            {categories.find(c => c.id === item.category)?.name}
-                          </Badge>
-                        </div>
-                        <CardHeader>
-                          <CardTitle className="text-lg">{item.name}</CardTitle>
-                          <CardDescription className="line-clamp-2">{item.description}</CardDescription>
-                          {item.location && (
-                            <p className="text-sm text-muted-foreground mt-2">📍 {item.location}</p>
-                          )}
-                        </CardHeader>
-                        <CardFooter className="flex justify-between items-center">
-                          <span className="text-lg font-bold text-emerald-600">${item.daily_price}/day</span>
-                          <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
-                            View Details
-                          </Button>
-                        </CardFooter>
-                      </Card>
-                    )
-                  })}
+                  {[...equipment].sort((a, b) => b.is_homepage_featured - a.is_homepage_featured).slice(0, 6).map((item) => (
+                    <EquipmentCard key={item.id} item={item} onOpen={openListing} />
+                  ))}
                 </div>
               </div>
             )}
           </>
+        )}
+
+        {currentView === 'listing' && (
+          <ListingPage
+            key={listingId}
+            listingId={listingId}
+            user={user}
+            version={bookingVersion}
+            onBack={() => setCurrentView('browse')}
+            onRequest={startBooking}
+            onMessage={openConversation}
+          />
+        )}
+
+        {PRIVATE_VIEWS.includes(currentView) && !user && (
+          <div className="text-center py-12 space-y-4">
+            <p className="text-muted-foreground">Sign in to see this page.</p>
+            <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setShowAuthDialog(true)}>Sign In</Button>
+          </div>
         )}
 
         {currentView === 'browse' && (
@@ -1175,148 +1136,9 @@ function App() {
 
             {/* Equipment Grid */}
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredEquipment.map((item) => {
-                const images = item.image_urls && item.image_urls.length > 0 ? item.image_urls : (item.image_url ? [item.image_url] : [])
-                const currentIndex = carouselIndexes[item.id] || 0
-                const hasMultipleImages = images.length > 1
-                
-                return (
-                <Card key={item.id} className="overflow-hidden hover:shadow-lg transition-shadow">
-                  <div className="aspect-video bg-slate-200 relative group">
-                    {images.length > 0 ? (
-                      <>
-                        <img src={images[currentIndex]} alt={item.name} className="w-full h-full object-cover" />
-                        
-                        {/* Carousel Navigation */}
-                        {hasMultipleImages && (
-                          <>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleCarouselPrev(item.id, images.length)
-                              }}
-                              className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleCarouselNext(item.id, images.length)
-                              }}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </button>
-                            
-                            {/* Image Indicators */}
-                            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-                              {images.map((_, idx) => (
-                                <div
-                                  key={idx}
-                                  className={`h-1.5 rounded-full transition-all ${
-                                    idx === currentIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/50'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <Mountain className="h-16 w-16 text-slate-400" />
-                      </div>
-                    )}
-                    {item.is_boosted && (
-                      <Badge className="absolute top-2 left-2 bg-amber-500 text-black">Promoted</Badge>
-                    )}
-                    <Badge className="absolute top-2 right-2 bg-emerald-600">
-                      {categories.find(c => c.id === item.category)?.name}
-                    </Badge>
-                  </div>
-                  <CardHeader>
-                    <CardTitle>{item.name}</CardTitle>
-                    <CardDescription>{item.description}</CardDescription>
-                    {item.location && (
-                      <p className="text-sm text-muted-foreground mt-2">📍 {item.location}</p>
-                    )}
-                    {/* Owner Info */}
-                    {item.owner && (
-                      <div className="flex items-center gap-2 mt-3 pt-3 border-t">
-                        {item.owner.profile_image_url ? (
-                          <img 
-                            src={item.owner.profile_image_url} 
-                            alt={item.owner.name}
-                            className="w-8 h-8 rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center">
-                            <User className="h-4 w-4 text-slate-500" />
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="text-sm font-medium truncate">{item.owner.name}</p>
-                            {item.owner.is_identity_verified && (
-                              <Shield className="h-3.5 w-3.5 text-emerald-600" title="Verified" />
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <span className="capitalize">{item.owner.trust_level || 'New'} Member</span>
-                            {item.owner.member_since && (
-                              <span>• Since {new Date(item.owner.member_since).getFullYear()}</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Daily:</span>
-                        <span className="font-semibold">${item.daily_price}/day</span>
-                      </div>
-                      {item.weekly_price && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Weekly:</span>
-                          <span className="font-semibold">${item.weekly_price}/week</span>
-                        </div>
-                      )}
-                      {item.monthly_price && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Monthly:</span>
-                          <span className="font-semibold">${item.monthly_price}/month</span>
-                        </div>
-                      )}
-                      {item.capacity_spec && (
-                        <div className="text-sm text-muted-foreground mt-2">
-                          <strong>Specs:</strong> {item.capacity_spec}
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                  <CardFooter className="flex-col gap-2">
-                    {item.owner_id === user?.id ? (
-                      <Button variant="outline" className="w-full" onClick={() => setCurrentView('equipment')}>Your Listing</Button>
-                    ) : (
-                      <>
-                        <Button
-                          className="w-full bg-emerald-600 hover:bg-emerald-700"
-                          onClick={() => handleCreateBooking(item.id)}
-                        >
-                          {user ? 'Request to Book' : 'Sign In to Book'}
-                        </Button>
-                        <Button variant="outline" className="w-full" onClick={() => openConversation(item, item.owner)}>
-                          Message Owner
-                        </Button>
-                      </>
-                    )}
-                  </CardFooter>
-                </Card>
-              )
-              })}
+              {filteredEquipment.map((item) => (
+                <EquipmentCard key={item.id} item={item} onOpen={openListing} />
+              ))}
             </div>
 
             {filteredEquipment.length === 0 && (
@@ -1548,6 +1370,9 @@ function App() {
                       <div>
                         <CardTitle>{item.name}</CardTitle>
                         <CardDescription>{item.description}</CardDescription>
+                        {item.rejection_reason && (
+                          <p className="text-sm text-destructive mt-2">Hidden from other people by our team: {item.rejection_reason}</p>
+                        )}
                         {item.location && (
                           <p className="text-sm text-muted-foreground mt-2">📍 {item.location}</p>
                         )}
@@ -1563,9 +1388,14 @@ function App() {
                         </div>
                       </div>
                       <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => openListing(item.id)}>
+                          <Calendar className="h-4 w-4 mr-2" />
+                          View and Calendar
+                        </Button>
                         <Button 
                           size="sm" 
                           variant="outline"
+                          aria-label="Edit"
                           onClick={() => handleEditEquipment(item)}
                         >
                           <Edit className="h-4 w-4" />
@@ -2777,10 +2607,10 @@ function App() {
           onSent={() => { setProblemBooking(null); loadMyBookings() }}
         />
       )}
-      {(selectedEquipment || unpaidBooking) && (
+      {(bookingRequest || unpaidBooking) && (
         <BookingRequestDialog
-          key={unpaidBooking?.id || selectedEquipment.id}
-          equipment={unpaidBooking?.equipment || selectedEquipment}
+          equipment={unpaidBooking?.equipment || bookingRequest.equipment}
+          dates={bookingRequest?.dates}
           booking={unpaidBooking}
           onClose={closeBookingDialog}
           onSent={handleRequestSent}
