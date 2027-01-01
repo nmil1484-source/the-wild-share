@@ -38,6 +38,7 @@ from src.routes.admin import admin_bp
 from src.routes.admin_moderation import admin_mod_bp
 from src.routes.subscription import subscription_bp
 from src.routes.boost import boost_bp
+from src.routes.user import user_bp
 from src.routes.stripe_connect import stripe_connect_bp
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
@@ -154,6 +155,7 @@ for endpoint, limit, key in [
     app.view_functions[endpoint] = limiter.limit(limit, key_func=key)(app.view_functions[endpoint])
 
 app.register_blueprint(equipment_bp, url_prefix='/api')
+app.register_blueprint(user_bp, url_prefix='/api')
 app.register_blueprint(bookings_bp, url_prefix='/api')
 app.register_blueprint(upload_bp, url_prefix='/api')
 app.register_blueprint(verification_bp, url_prefix='/api')

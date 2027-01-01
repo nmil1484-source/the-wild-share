@@ -7,11 +7,13 @@ import { Card, CardContent } from '@/components/ui/card.jsx'
 import { ChevronLeft, Shield, Share2, User } from 'lucide-react'
 import PhotoGallery from './PhotoGallery'
 import { PriceSummary } from './BookingRequestDialog'
-import { Rating, Stars } from './Stars'
+import Reviews from './Reviews'
+import SaveButton from './SaveButton'
+import { Rating } from './Stars'
 import { bookingsAPI, equipmentAPI, reviewsAPI } from '../lib/api'
 import { CANCELLATION_RULES, errorText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
-import { listingPath } from '../lib/navigation'
+import { listingPath, openHere, profilePath } from '../lib/navigation'
 
 const iso = (day) => format(day, 'yyyy-MM-dd')
 const nice = (day) => format(day, 'MMM d, yyyy')
@@ -138,32 +140,7 @@ function OwnerCalendar({ item, dates, onChange }) {
   )
 }
 
-function Reviews({ reviews }) {
-  const [showAll, setShowAll] = useState(false)
-  if (reviews.length === 0) {
-    return <p className="text-muted-foreground">No reviews yet. Only people who rented and paid here can leave one.</p>
-  }
-  return (
-    <div className="space-y-6">
-      {(showAll ? reviews : reviews.slice(0, 4)).map((review) => (
-        <div key={review.id} className="space-y-1">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold">{review.reviewer_name}</span>
-            <span className="text-sm text-muted-foreground">{format(parseISO(review.created_at), 'MMMM yyyy')}</span>
-          </div>
-          <Stars value={review.equipment_rating} />
-          {review.equipment_review && <p className="whitespace-pre-line break-words">{review.equipment_review}</p>}
-          {review.owner_review && <p className="whitespace-pre-line break-words text-muted-foreground">About the owner: {review.owner_review}</p>}
-        </div>
-      ))}
-      {reviews.length > 4 && !showAll && (
-        <Button variant="outline" onClick={() => setShowAll(true)}>Show all {reviews.length} reviews</Button>
-      )}
-    </div>
-  )
-}
-
-function OwnerCard({ owner }) {
+function OwnerCard({ owner, onOpen }) {
   return (
     <div className="flex gap-4">
       {owner.profile_image_url ? (
@@ -172,7 +149,9 @@ function OwnerCard({ owner }) {
         <div className="h-14 w-14 shrink-0 rounded-full bg-slate-200 flex items-center justify-center"><User className="h-6 w-6 text-slate-500" /></div>
       )}
       <div className="space-y-1 min-w-0">
-        <p className="font-semibold">Owned by {owner.name}</p>
+        <p className="font-semibold">
+          Owned by <a href={profilePath(owner.id)} className="underline hover:text-emerald-700" onClick={(e) => openHere(e, () => onOpen(owner.id))}>{owner.name}</a>
+        </p>
         <div className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
           <Rating value={owner.average_rating} count={owner.review_count} />
           {owner.is_identity_verified && <span className="flex items-center gap-1"><Shield className="h-4 w-4 text-emerald-600" />Identity verified</span>}
@@ -185,7 +164,7 @@ function OwnerCard({ owner }) {
 }
 
 /** One listing, at its own address. `version` changes when a booking may have taken some days. */
-export default function ListingPage({ listingId, user, version, onBack, onRequest, onMessage }) {
+export default function ListingPage({ listingId, user, version, onBack, onRequest, onMessage, onOpenProfile }) {
   const [item, setItem] = useState(null)
   const [dates, setDates] = useState({ blocked_dates: [] })
   const [reviews, setReviews] = useState([])
@@ -254,7 +233,10 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
             <Badge className="bg-emerald-600">{categoryName(item.category)}</Badge>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={share}><Share2 className="h-4 w-4 mr-2" />{copied ? 'Link copied' : 'Share'}</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={share}><Share2 className="h-4 w-4 mr-2" />{copied ? 'Link copied' : 'Share'}</Button>
+          <SaveButton item={item} />
+        </div>
       </div>
 
       <PhotoGallery photos={item.image_urls} name={item.name} />
@@ -266,7 +248,7 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
             <p className="whitespace-pre-line break-words">{item.description}</p>
             {item.capacity_spec && <p className="mt-3 break-words"><strong>Specs:</strong> {item.capacity_spec}</p>}
           </section>
-          {item.owner && <section className="border-t pt-8"><OwnerCard owner={item.owner} /></section>}
+          {item.owner && <section className="border-t pt-8"><OwnerCard owner={item.owner} onOpen={onOpenProfile} /></section>}
           <section className="border-t pt-8">
             <h3 className="text-xl font-semibold mb-4">Reviews</h3>
             <Reviews reviews={reviews} />

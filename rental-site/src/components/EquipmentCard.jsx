@@ -1,19 +1,13 @@
 import { Badge } from '@/components/ui/badge.jsx'
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { Mountain, Shield } from 'lucide-react'
+import SaveButton from './SaveButton'
 import { Rating } from './Stars'
 import { categoryName } from '../lib/categories'
-import { listingPath } from '../lib/navigation'
+import { listingPath, openHere } from '../lib/navigation'
 
 /** One listing in a grid. The whole card opens its page, with `dates` already chosen if given. */
 export default function EquipmentCard({ item, dates, onOpen }) {
-  const open = (e) => {
-    // Let people open listings in a new tab
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return
-    e.preventDefault()
-    onOpen(item.id, dates)
-  }
-
   return (
     <Card className="relative overflow-hidden hover:shadow-lg transition-shadow pt-0 gap-4">
       <div className="aspect-[4/3] bg-slate-200 relative">
@@ -28,11 +22,12 @@ export default function EquipmentCard({ item, dates, onOpen }) {
           <Badge className="absolute top-2 left-2 bg-amber-500 text-black">Promoted</Badge>
         )}
         <Badge className="absolute top-2 right-2 bg-emerald-600">{categoryName(item.category)}</Badge>
+        <SaveButton item={item} className="absolute bottom-2 right-2 z-10" />
       </div>
       <CardHeader>
         <div className="flex justify-between gap-2">
           <CardTitle className="text-lg leading-tight">
-            <a href={listingPath(item.id, dates)} onClick={open} className="after:absolute after:inset-0">{item.name}</a>
+            <a href={listingPath(item.id, dates)} onClick={(e) => openHere(e, () => onOpen(item.id, dates))} className="after:absolute after:inset-0">{item.name}</a>
           </CardTitle>
           <Rating value={item.average_rating} />
         </div>

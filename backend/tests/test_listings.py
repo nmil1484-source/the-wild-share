@@ -130,3 +130,35 @@ def test_search(app, client, listing):
     assert client.get('/api/equipment?start_date=2099-05-01').status_code == 400
     update_user(app, owner.id, stripe_onboarding_complete=False)
     assert find(**dates) == [] and len(find()) == 3
+
+
+def test_profile_shows_only_public_details(app, client, signup, listing):
+    owner, item = listing
+    profile = client.get(f'/api/users/{owner.id}').get_json()
+    assert profile['name'] == 'owner T.' and [e['id'] for e in profile['listings']] == [item]
+    text = str(profile)
+    assert owner.email not in text and '555-0100' not in text and '541-555-0101' not in text
+    assert client.get(f"/api/users/{signup('renter').id}").status_code == 404
+    assert client.delete(f'/api/users/{owner.id}').status_code == 405
+    update_user(app, owner.id, is_banned=True)
+    assert client.get(f'/api/users/{owner.id}').status_code == 404
+
+
+def test_saved_listings(client, signup, listing):
+    owner, item = listing
+    renter = signup('renter')
+    other = post_item(client, owner)
+    
+    def saved(person=renter):
+        return [e['id'] for e in client.get('/api/saved', headers=person.headers).get_json()]
+    
+    for equipment_id in (item, other, item):
+        assert client.put(f'/api/saved/{equipment_id}', headers=renter.headers).status_code == 200
+    assert saved() == [other, item] and saved(owner) == []
+    assert client.put('/api/saved/999999', headers=renter.headers).status_code == 404
+    client.delete(f'/api/saved/{other}', headers=renter.headers)
+    assert saved() == [item]
+    assert client.delete(f'/api/equipment/{item}', headers=owner.headers).status_code == 200
+    assert saved() == []
+    client.put(f'/api/saved/{other}', headers=renter.headers)
+    assert client.delete('/api/auth/delete-account', headers=renter.headers).status_code == 200

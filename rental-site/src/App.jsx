@@ -13,6 +13,8 @@ import BookingRequestDialog from './components/BookingRequestDialog'
 import OwnerBookings from './components/OwnerBookings'
 import Messages from './components/Messages'
 import OwnerPayouts from './components/OwnerPayouts'
+import ProfilePage from './components/ProfilePage'
+import SavedPage from './components/SavedPage'
 import BrowsePage from './components/BrowsePage'
 import HomeSearch from './components/HomeSearch'
 import EquipmentCard from './components/EquipmentCard'
@@ -21,6 +23,7 @@ import ReportDialog from './components/ReportDialog'
 import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, feeText, money, useRentalFee } from './lib/bookings'
 import { categories } from './lib/categories'
 import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
+import { SavedProvider, useSavedItems } from './lib/saved'
 import AdminDashboard from './components/AdminDashboard'
 import PricingPage from './components/PricingPage'
 import BoostSelectionModal from './components/BoostSelectionModal'
@@ -53,7 +56,7 @@ function App() {
   const [resetToken, setResetToken] = useState('')
   const [resetEmail, setResetEmail] = useState('')
   const [loading, setLoading] = useState(false)
-  const { currentView, listingId, visit, setCurrentView, openListing, openSearch } = useNavigation()
+  const { currentView, pageId, visit, setCurrentView, openListing, openProfile, openSearch } = useNavigation()
   const [showEditDialog, setShowEditDialog] = useState(false)
   const [editingEquipment, setEditingEquipment] = useState(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -109,6 +112,8 @@ function App() {
   const [unpaidBooking, setUnpaidBooking] = useState(null)
   const [problemBooking, setProblemBooking] = useState(null)
   const fee = useRentalFee()
+  const askToSignIn = useCallback(() => setShowAuthDialog(true), [])
+  const saved = useSavedItems(user?.id, askToSignIn)
   const [unreadCount, setUnreadCount] = useState(0)
   const [showReviewDialog, setShowReviewDialog] = useState(false)
   const [reviewingBooking, setReviewingBooking] = useState(null)
@@ -741,6 +746,7 @@ function App() {
   }
 
   return (
+    <SavedProvider value={saved}>
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
       {/* Hero Section */}
       <header className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
@@ -753,7 +759,7 @@ function App() {
             {user ? (
               <>
                 <button
-                  className="lg:hidden relative p-2 rounded-md hover:bg-white/20"
+                  className="xl:hidden relative p-2 rounded-md hover:bg-white/20 hover:text-white"
                   aria-label={menuOpen ? 'Close menu' : 'Open menu'}
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen(!menuOpen)}
@@ -763,19 +769,22 @@ function App() {
                 </button>
                 {/* A dropdown on phones, a row on larger screens. Picking anything closes it. */}
                 <div
-                  className={`${menuOpen ? 'flex' : 'hidden'} absolute top-full inset-x-0 z-40 flex-col items-stretch gap-2 p-4 bg-teal-700 shadow-lg lg:static lg:flex lg:flex-row lg:items-center lg:gap-4 lg:p-0 lg:bg-transparent lg:shadow-none`}
+                  className={`${menuOpen ? 'flex' : 'hidden'} absolute top-full inset-x-0 z-40 flex-col items-stretch gap-2 p-4 bg-teal-700 shadow-lg xl:static xl:flex xl:flex-row xl:items-center xl:gap-1 xl:p-0 xl:bg-transparent xl:shadow-none`}
                   onClick={() => setMenuOpen(false)}
                 >
-                <Button variant="ghost" className="text-white hover:bg-white/20" onClick={() => setCurrentView('browse')}>
+                <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('browse')}>
                   Browse
                 </Button>
-                <Button variant="ghost" className="text-white hover:bg-white/20" onClick={() => setCurrentView('pricing')}>
+                <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('pricing')}>
                   Pricing
                 </Button>
-                <Button variant="ghost" className="text-white hover:bg-white/20" onClick={() => setCurrentView('bookings')}>
+                <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('bookings')}>
                   My Bookings
                 </Button>
-                <Button variant="ghost" className="text-white hover:bg-white/20 relative" onClick={() => { setStartConversation(null); setCurrentView('messages') }}>
+                <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('saved')}>
+                  Saved
+                </Button>
+                <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white relative" onClick={() => { setStartConversation(null); setCurrentView('messages') }}>
                   <Mail className="h-4 w-4 mr-2" />
                   Messages
                   {unreadCount > 0 && (
@@ -785,19 +794,19 @@ function App() {
                   )}
                 </Button>
                 {(user.user_type === 'owner' || user.user_type === 'both') && (
-                  <Button variant="ghost" className="text-white hover:bg-white/20" onClick={() => setCurrentView('equipment')}>
+                  <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('equipment')}>
                     My Equipment
                   </Button>
                 )}
                 <button 
-                  className="flex items-center justify-center gap-2 px-3 py-2 rounded-md hover:bg-white/20 transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-2 px-3 py-2 rounded-md hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
                   onClick={() => setCurrentView('profile')}
                 >
                   <User className="h-5 w-5" />
                   <span>{user.first_name}</span>
                 </button>
                 {user.is_admin && (
-                  <Button variant="outline" className="text-white border-white hover:bg-white/20" onClick={() => setCurrentView('admin')}>
+                  <Button variant="outline" className="bg-transparent text-white border-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('admin')}>
                     <Shield className="h-4 w-4 mr-2" />
                     Admin
                   </Button>
@@ -1025,13 +1034,14 @@ function App() {
 
         {currentView === 'listing' && (
           <ListingPage
-            key={listingId}
-            listingId={listingId}
+            key={pageId}
+            listingId={pageId}
             user={user}
             version={bookingVersion}
             onBack={() => setCurrentView('browse')}
             onRequest={startBooking}
             onMessage={openConversation}
+            onOpenProfile={openProfile}
           />
         )}
 
@@ -1041,6 +1051,10 @@ function App() {
             <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setShowAuthDialog(true)}>Sign In</Button>
           </div>
         )}
+
+        {currentView === 'person' && <ProfilePage key={pageId} userId={pageId} onOpen={openListing} />}
+
+        {currentView === 'saved' && user && <SavedPage onOpen={openListing} onBrowse={() => setCurrentView('browse')} />}
 
         {currentView === 'browse' && <BrowsePage key={visit} onOpen={openListing} />}
 
@@ -2615,6 +2629,7 @@ function App() {
       />
 
     </div>
+    </SavedProvider>
   )
 }
 
