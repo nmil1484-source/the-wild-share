@@ -13,7 +13,7 @@ const MapView = lazy(() => import('./MapView'))
 
 const PAGE = 24
 const EMPTY = { search: '', location: '', within: '', category: '', min_price: '', max_price: '', start_date: '', end_date: '', sort_by: '', view: '' }
-const SELECT = 'w-full h-9 px-3 border border-input rounded-md bg-white text-sm'
+const SELECT = 'w-full h-10 md:h-9 px-3 border border-input rounded-md bg-white text-base md:text-sm'
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
 const filled = (filters) => Object.fromEntries(Object.entries(filters).filter(([, value]) => value))

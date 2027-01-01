@@ -19,11 +19,12 @@ import { AgreementChecks, DocumentText, GuestSignPage, SignedAgreementsDialog } 
 import { answerTo, useAgreements } from './lib/agreements'
 import HelpPage from './components/HelpPage'
 import HomeSearch from './components/HomeSearch'
+import PhoneTabs from './components/PhoneTabs'
 import FlagDialog from './components/FlagDialog'
 import EquipmentCard from './components/EquipmentCard'
 import ListingPage from './components/ListingPage'
 import ReportDialog from './components/ReportDialog'
-import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, money, useRentalFee } from './lib/bookings'
+import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, dateRange, money, useRentalFee } from './lib/bookings'
 import { categories } from './lib/categories'
 import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
 import { SavedProvider, useSavedItems } from './lib/saved'
@@ -576,11 +577,10 @@ function App() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
       {/* Hero Section */}
       <header className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
-        <nav className="relative container mx-auto px-4 py-6 flex justify-between items-center">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setCurrentView('home')}>
-            <Mountain className="h-8 w-8" />
-            <h1 className="text-2xl font-bold">The Wild Share</h1>
-          </div>
+        <nav className="relative container mx-auto px-4 py-3 md:py-6 flex justify-between items-center">
+          <h1 className="text-2xl font-bold">
+            <button type="button" className="flex items-center gap-2 cursor-pointer" onClick={() => setCurrentView('home')}><Mountain className="h-8 w-8" />The Wild Share</button>
+          </h1>
           <div className="flex gap-4 items-center">
             {user ? (
               <>
@@ -644,6 +644,12 @@ function App() {
                 </div>
               </>
             ) : (
+              <>
+              <div className="hidden md:flex gap-1">
+                {[['browse', 'Browse'], ['pricing', 'Pricing'], ['faq', 'Help']].map(([view, name]) => (
+                  <Button key={view} variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView(view)}>{name}</Button>
+                ))}
+              </div>
               <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
                 <DialogTrigger asChild>
                   <Button variant="secondary">Sign In</Button>
@@ -764,13 +770,14 @@ function App() {
                   </form>
                 </DialogContent>
               </Dialog>
+              </>
             )}
           </div>
         </nav>
         
         {currentView === 'home' && (
-          <div className="container mx-auto px-4 py-20 text-center">
-            <h2 className="text-5xl font-bold mb-6 animate-fade-in">
+          <div className="container mx-auto px-4 py-10 md:py-20 text-center">
+            <h2 className="text-4xl md:text-5xl font-bold mb-6 animate-fade-in">
               Share the Wild, Rent the Adventure
             </h2>
             <p className="text-xl mb-8 text-emerald-50 max-w-2xl mx-auto">
@@ -783,7 +790,7 @@ function App() {
       </header>
 
       {/* Main Content */}
-      <div className="container mx-auto px-4 py-12">
+      <div className="container mx-auto px-4 py-8 md:py-12">
         {currentView === 'home' && (
           <>
             {/* Features Section */}
@@ -802,8 +809,8 @@ function App() {
             </div>
 
             {/* Contract Protection Banner */}
-            <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200 rounded-lg p-8 mb-16">
-              <div className="flex items-start gap-4">
+            <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200 rounded-lg p-5 md:p-8 mb-16">
+              <div className="flex flex-col sm:flex-row items-start gap-4">
                 <div className="flex-shrink-0">
                   <div className="w-12 h-12 bg-emerald-600 rounded-full flex items-center justify-center">
                     <Shield className="h-6 w-6 text-white" />
@@ -915,7 +922,7 @@ function App() {
                       <div>
                         <CardTitle>{booking.equipment?.name}</CardTitle>
                         <CardDescription>
-                          {booking.start_date} to {booking.end_date} ({booking.total_days} days)
+                          {dateRange(booking.start_date, booking.end_date)} ({booking.total_days} {booking.total_days === 1 ? 'day' : 'days'})
                         </CardDescription>
                         <div className="mt-2 space-y-1">
                           <p className="text-sm">
@@ -1631,10 +1638,10 @@ function App() {
       </div>
 
       {/* Footer */}
-      <footer className="bg-slate-900 text-white py-12">
+      <footer className="bg-slate-900 text-white pt-12 pb-28 md:pb-12">
         <div className="container mx-auto px-4">
-          <div className="grid md:grid-cols-4 gap-8">
-            <div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+            <div className="col-span-2 md:col-span-1">
               <div className="flex items-center gap-2 mb-4">
                 <Mountain className="h-6 w-6" />
                 <span className="text-xl font-bold">The Wild Share</span>
@@ -1645,7 +1652,7 @@ function App() {
             </div>
             <div>
               <h4 className="font-semibold mb-4">Equipment</h4>
-              <ul className="space-y-2 text-slate-400">
+              <ul className="space-y-0 md:space-y-2 text-slate-400 [&_button]:py-2 [&_button]:text-left [&_a]:inline-block [&_a]:py-2 md:[&_button]:py-0 md:[&_a]:py-0">
                 {categories.filter((category) => category.id !== 'all').map((category) => (
                   <li key={category.id}><button onClick={() => openSearch({ category: category.id })} className="hover:text-white transition-colors">{category.name}</button></li>
                 ))}
@@ -1653,7 +1660,7 @@ function App() {
             </div>
             <div>
               <h4 className="font-semibold mb-4">Company</h4>
-              <ul className="space-y-2 text-slate-400">
+              <ul className="space-y-0 md:space-y-2 text-slate-400 [&_button]:py-2 [&_button]:text-left [&_a]:inline-block [&_a]:py-2 md:[&_button]:py-0 md:[&_a]:py-0">
                 <li><button onClick={() => setCurrentView('about')} className="hover:text-white transition-colors">About Us</button></li>
                 <li><button onClick={() => setCurrentView('contact')} className="hover:text-white transition-colors">Contact</button></li>
                 <li><button onClick={() => setCurrentView('terms')} className="hover:text-white transition-colors">Rental Terms</button></li>
@@ -1662,18 +1669,23 @@ function App() {
                 <li><button onClick={() => setCurrentView('privacy-policy')} className="hover:text-white transition-colors">Privacy Policy</button></li>
               </ul>
             </div>
-            <div>
+            <div className="col-span-2 md:col-span-1">
               <h4 className="font-semibold mb-4">Contact</h4>
-              <ul className="space-y-2 text-slate-400">
+              <ul className="space-y-0 md:space-y-2 text-slate-400 [&_button]:py-2 [&_button]:text-left [&_a]:inline-block [&_a]:py-2 md:[&_button]:py-0 md:[&_a]:py-0">
                 <li><a href="mailto:support@thewildshare.com" className="hover:text-white transition-colors">support@thewildshare.com</a></li>
               </ul>
             </div>
           </div>
           <div className="border-t border-slate-800 mt-8 pt-8 text-center text-slate-400">
-            <p>&copy; 2025 The Wild Share. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()} The Wild Share. All rights reserved.</p>
           </div>
         </div>
       </footer>
+
+      {/* A listing has its own bar with the price */}
+      {currentView !== 'listing' && (
+        <PhoneTabs view={currentView} unread={unreadCount} onChange={(view) => { setMenuOpen(false); if (view === 'messages') setStartConversation(null); setCurrentView(view) }} />
+      )}
 
       {flagged && <FlagDialog target={flagged} onClose={() => setFlagged(null)} />}
 
@@ -1715,7 +1727,8 @@ function App() {
                       key={rating}
                       type="button"
                       onClick={() => setReviewForm({...reviewForm, equipment_rating: rating})}
-                      className="focus:outline-none"
+                      aria-label={`${rating} stars`}
+                      className="focus:outline-none focus-visible:ring-2"
                     >
                       <Star
                         className={`h-8 w-8 ${
@@ -1753,7 +1766,8 @@ function App() {
                       key={rating}
                       type="button"
                       onClick={() => setReviewForm({...reviewForm, owner_rating: rating})}
-                      className="focus:outline-none"
+                      aria-label={`${rating} stars`}
+                      className="focus:outline-none focus-visible:ring-2"
                     >
                       <Star
                         className={`h-8 w-8 ${

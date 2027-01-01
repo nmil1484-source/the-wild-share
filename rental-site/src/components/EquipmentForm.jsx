@@ -103,7 +103,7 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
             </div>
             <div>
               <Label htmlFor="category">Category</Label>
-              <select id="category" className="w-full h-9 px-3 border border-input rounded-md bg-white text-sm" value={form.category} onChange={set('category')}>
+              <select id="category" className="w-full h-10 md:h-9 px-3 border border-input rounded-md bg-white text-base md:text-sm" value={form.category} onChange={set('category')}>
                 {categories.filter(({ id }) => id !== 'all').map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </select>
             </div>

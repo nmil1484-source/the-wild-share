@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { format, isValid, parseISO } from 'date-fns'
 import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
@@ -170,6 +170,8 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
   const [reviews, setReviews] = useState([])
   const [problem, setProblem] = useState(null)
   const [copied, setCopied] = useState(false)
+  const [bookingInView, setBookingInView] = useState(true)
+  const booking = useRef(null)
   const userId = user?.id
 
   const load = useCallback(async () => {
@@ -195,6 +197,14 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
     document.title = `${item.name} | The Wild Share`
     return () => { document.title = before }
   }, [item])
+
+  const loaded = Boolean(item) && !problem
+  useEffect(() => {
+    if (!loaded) return
+    const watcher = new IntersectionObserver(([entry]) => setBookingInView(entry.isIntersecting), { rootMargin: '0px 0px -80px' })
+    watcher.observe(booking.current)
+    return () => watcher.disconnect()
+  }, [loaded])
 
   const share = async () => {
     const link = window.location.origin + listingPath(item.id)
@@ -277,7 +287,7 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
           )}
         </div>
 
-        <aside className="order-1 lg:order-2">
+        <aside ref={booking} className="order-1 lg:order-2 scroll-mt-4">
           <Card className="lg:sticky lg:top-6">
             <CardContent className="space-y-4">
               <div className="flex gap-6">
@@ -295,6 +305,12 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
           </Card>
         </aside>
       </div>
+      {!isOwner && item.can_book && !bookingInView && (
+        <div className="md:hidden fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <p><strong className="text-lg">${item.daily_price}</strong> <span className="text-sm text-muted-foreground">per day</span></p>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => booking.current.scrollIntoView({ behavior: 'smooth' })}>Check Dates</Button>
+        </div>
+      )}
     </div>
   )
 }

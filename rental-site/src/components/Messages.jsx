@@ -75,7 +75,7 @@ function Thread({ conversation, userId, onBack, onChange, onReport }) {
   }
 
   return (
-    <Card className="h-[600px] max-h-[80vh] flex flex-col">
+    <Card className="h-[600px] max-h-[calc(100dvh-12rem)] md:max-h-[80vh] flex flex-col">
       <CardHeader>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack} aria-label="Back to conversations">
@@ -164,7 +164,7 @@ export default function Messages({ user, start, onChange, onReport }) {
                   <button
                     key={`${conversation.equipment_id}_${conversation.partner_id}`}
                     onClick={() => setSelected(conversation)}
-                    className={`w-full text-left p-4 hover:bg-slate-50 transition-colors ${same(selected, conversation) ? 'bg-emerald-50' : ''}`}
+                    className={`w-full text-left px-6 py-4 hover:bg-slate-50 transition-colors ${same(selected, conversation) ? 'bg-emerald-50' : ''}`}
                   >
                     <div className="flex justify-between items-start mb-1">
                       <p className="font-semibold text-sm">{conversation.partner_name}</p>

@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.j
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { Shield } from 'lucide-react'
 import { adminAPI } from '../lib/api'
-import { BOOKING_STATUS, errorText, money } from '../lib/bookings'
+import { BOOKING_STATUS, dateRange, errorText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
 import { listingPath } from '../lib/navigation'
 
@@ -125,7 +125,7 @@ function Bookings({ act, version, decisionsOnly }) {
               <Badge className={BOOKING_STATUS[booking.status]?.color}>{BOOKING_STATUS[booking.status]?.label || booking.status}</Badge>
             </p>
             <Muted>
-              {booking.start_date} to {booking.end_date}, {money(booking.total_cost)}{booking.refund_amount > 0 && `, ${money(booking.refund_amount)} refunded`}
+              {dateRange(booking.start_date, booking.end_date)}, {money(booking.total_cost)}{booking.refund_amount > 0 && `, ${money(booking.refund_amount)} refunded`}
             </Muted>
             <Muted>Renter: {booking.renter?.email}. Owner: {booking.owner?.email}.</Muted>
             {booking.problem_status === 'open' && <p className="break-words">Renter problem: {booking.problem_note}</p>}
@@ -150,7 +150,7 @@ function Filter({ label, options, value, onChange, search, onSearch }) {
   return (
     <div className="flex flex-col gap-2 sm:flex-row mb-4">
       <Input type="search" aria-label={`Search ${label}`} placeholder={`Search ${label}`} value={search} onChange={(e) => onSearch(e.target.value)} />
-      <select aria-label={`Show ${label}`} className="h-9 px-3 border border-input rounded-md bg-white text-sm" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={`Show ${label}`} className="h-10 md:h-9 px-3 border border-input rounded-md bg-white text-base md:text-sm" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </div>
