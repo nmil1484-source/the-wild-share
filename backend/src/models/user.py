@@ -55,6 +55,11 @@ class User(db.Model):
     def __repr__(self):
         return f'<User {self.email}>'
 
+    @property
+    def public_name(self):
+        """The name strangers see"""
+        return f"{self.first_name or 'User'} {self.last_name[:1] + '.' if self.last_name else ''}".strip()
+
     def to_dict(self):
         return {
             'id': self.id,

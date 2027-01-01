@@ -14,7 +14,8 @@ class Equipment(db.Model):
     capacity_spec = db.Column(db.String(500))  # Increased from 50 to allow detailed specs
     image_url = db.Column(db.String(255))  # Legacy single image
     image_urls = db.Column(db.Text)  # JSON array of multiple image URLs
-    location = db.Column(db.String(255))  # City, State or full address
+    location = db.Column(db.String(255))  # City and state, shown to everyone
+    pickup_address = db.Column(db.String(255))  # Exact address, shared only after a booking is accepted and paid
     security_deposit = db.Column(db.Float, default=0.0)  # Owner-specified refundable deposit
     is_available = db.Column(db.Boolean, default=True)
     average_rating = db.Column(db.Float, default=0.0)  # Average rating from reviews
@@ -51,11 +52,9 @@ class Equipment(db.Model):
                 owner_info = self.owner.to_dict()
             else:
                 # Only show safe public info
-                first_name = self.owner.first_name or 'User'
-                last_initial = self.owner.last_name[0] + '.' if self.owner.last_name else ''
                 owner_info = {
                     'id': self.owner.id,
-                    'name': f"{first_name} {last_initial}",
+                    'name': self.owner.public_name,
                     'profile_image_url': self.owner.profile_image_url,
                     'trust_level': self.owner.trust_level,
                     'is_identity_verified': self.owner.is_identity_verified,

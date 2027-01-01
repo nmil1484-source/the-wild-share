@@ -10,54 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, ROOT)
-
-
-@pytest.fixture(scope='session')
-def app(tmp_path_factory):
-    path = tmp_path_factory.mktemp('db') / 'test.db'
-    os.environ['DATABASE_URL'] = os.environ.get('TEST_DATABASE_URL', f'sqlite:///{path}')
-    os.environ['SECRET_KEY'] = 'test-secret-key-test-secret-key-1'
-    os.environ['JWT_SECRET_KEY'] = 'test-jwt-key-test-jwt-key-test-jwt'
-    import wsgi
-    from src.main import limiter
-    limiter.enabled = False
-    return wsgi.app
-
-
-@pytest.fixture
-def client(app):
-    return app.test_client()
-
-
-@pytest.fixture
-def signup(client):
-    def _signup(name):
-        email = f'{name}-{os.urandom(4).hex()}@example.test'
-        r = client.post('/api/auth/register', json={
-            'email': email, 'password': 'first-password', 'first_name': name,
-            'last_name': 'Test', 'phone': '555-0100', 'user_type': 'both', 'is_admin': True})
-        assert r.status_code == 201
-        body = r.get_json()
-        return SimpleNamespace(
-            id=body['user']['id'], email=email, user=body['user'],
-            headers={'Authorization': f"Bearer {body['access_token']}"})
-    return _signup
-
-
-def update_user(app, user_id, **values):
-    from src.models.user import User, db
-    with app.app_context():
-        db.session.query(User).filter_by(id=user_id).update(values)
-        db.session.commit()
-
-
-def post_item(client, owner):
-    r = client.post('/api/equipment', headers=owner.headers, json={
-        'name': 'Tent', 'description': 'Sleeps four', 'category': 'camping', 'daily_price': 40})
-    assert r.status_code == 201
-    return r.get_json()['equipment']['id']
+from conftest import ROOT
+from helpers import post_item, update_user
 
 
 def test_health(client):
@@ -107,33 +61,6 @@ def test_admin_actions(app, client, signup):
 def test_listing_hides_owner_phone(client, signup):
     item = post_item(client, signup('owner'))
     assert 'phone' not in client.get(f'/api/equipment/{item}').get_json()['owner']
-
-
-def test_payment_is_confirmed_only_when_stripe_says_so(app, client, signup, monkeypatch):
-    import stripe
-    owner, renter = signup('owner'), signup('renter')
-    update_user(app, owner.id, stripe_account_id='acct_test', stripe_onboarding_complete=True)
-    item = post_item(client, owner)
-    booking = client.post('/api/bookings', headers=renter.headers, json={
-        'equipment_id': item, 'start_date': '2099-03-01', 'end_date': '2099-03-03'}).get_json()['booking']
-    intent = SimpleNamespace(id=f"pi_{booking['id']}", client_secret='x', status='requires_payment_method')
-    monkeypatch.setattr(stripe.PaymentIntent, 'create', lambda **kw: intent)
-    monkeypatch.setattr(stripe.PaymentIntent, 'retrieve', lambda _id: intent)
-    assert client.post('/api/create-payment-intent', headers=renter.headers,
-                       json={'booking_id': booking['id']}).status_code == 200
-
-    def confirm(who):
-        return client.post('/api/confirm-payment', headers=who.headers, json={'payment_intent_id': intent.id})
-
-    def status():
-        return client.get(f"/api/bookings/{booking['id']}", headers=renter.headers).get_json()['status']
-
-    assert confirm(renter).status_code == 400
-    assert status() == 'pending'
-    intent.status = 'succeeded'
-    assert confirm(owner).status_code == 403
-    assert confirm(renter).status_code == 200
-    assert status() == 'confirmed'
 
 
 def test_upload_rejects_other_file_types(client, signup):

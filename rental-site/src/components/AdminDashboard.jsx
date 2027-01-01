@@ -31,7 +31,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const loadDashboardData = async () => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       
       // Load stats
       const statsRes = await fetch('/api/admin/dashboard/stats', {
@@ -51,7 +51,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const loadUsers = async () => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/users?search=${searchQuery}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
@@ -66,7 +66,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const loadEquipment = async () => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/equipment?status=${filterStatus}&search=${searchQuery}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
@@ -81,7 +81,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const loadBookings = async () => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch('/api/admin/bookings', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
@@ -102,7 +102,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const handleBanUser = async (userId) => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/users/${userId}/ban`, {
         method: 'POST',
         headers: {
@@ -125,7 +125,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const handleUnbanUser = async (userId) => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/users/${userId}/unban`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -144,7 +144,7 @@ const AdminDashboard = ({ user, onLogout }) => {
     if (!confirm('Are you sure you want to delete this user? This cannot be undone.')) return
     
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/users/${userId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -161,7 +161,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const handleApproveEquipment = async (equipmentId) => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/equipment/${equipmentId}/approve`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -178,7 +178,7 @@ const AdminDashboard = ({ user, onLogout }) => {
 
   const handleRejectEquipment = async (equipmentId) => {
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/equipment/${equipmentId}/reject`, {
         method: 'POST',
         headers: {
@@ -199,11 +199,43 @@ const AdminDashboard = ({ user, onLogout }) => {
     }
   }
 
+  const decide = async (booking, kind, body) => {
+    try {
+      const res = await fetch(`/api/admin/bookings/${booking.id}/${kind}`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('access_token')}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      })
+      const data = await res.json()
+      if (!data.success) alert(data.error)
+    } catch (error) {
+      console.error('Error saving decision:', error)
+      alert('We could not save that. Please try again.')
+    }
+    loadBookings()
+  }
+
+  const handleResolveProblem = (booking) => {
+    const left = booking.total_cost - booking.refund_amount
+    const amount = prompt(`How much should the renter get back, from $0 to $${left.toFixed(2)}? The owner is paid from the rest.`, '0')
+    if (amount !== null) decide(booking, 'problem', { refund_amount: amount })
+  }
+
+  const handleDamage = (booking, approve) => {
+    const question = approve
+      ? `Charge the renter $${booking.damage_amount.toFixed(2)} and send it to the owner?`
+      : 'Reject this damage report? The renter will not be charged.'
+    if (confirm(question)) decide(booking, 'damage', { approve })
+  }
+
   const handleDeleteEquipment = async (equipmentId) => {
     if (!confirm('Are you sure you want to delete this equipment? This cannot be undone.')) return
     
     try {
-      const token = localStorage.getItem('token')
+      const token = localStorage.getItem('access_token')
       const res = await fetch(`/api/admin/equipment/${equipmentId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -500,6 +532,7 @@ const AdminDashboard = ({ user, onLogout }) => {
                       <TableHead>Dates</TableHead>
                       <TableHead>Total</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead>Needs a Decision</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -511,9 +544,26 @@ const AdminDashboard = ({ user, onLogout }) => {
                           {new Date(booking.start_date).toLocaleDateString()} - 
                           {new Date(booking.end_date).toLocaleDateString()}
                         </TableCell>
-                        <TableCell>${booking.total_price}</TableCell>
+                        <TableCell>${booking.total_cost}</TableCell>
                         <TableCell>
                           <Badge>{booking.status}</Badge>
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          {booking.problem_status === 'open' && (
+                            <div className="space-y-2">
+                              <p>Renter problem: {booking.problem_note}</p>
+                              <Button size="sm" onClick={() => handleResolveProblem(booking)}>Decide Refund</Button>
+                            </div>
+                          )}
+                          {booking.damage_status === 'requested' && (
+                            <div className="space-y-2">
+                              <p>Damage, ${booking.damage_amount.toFixed(2)}: {booking.damage_note}</p>
+                              <div className="flex gap-2">
+                                <Button size="sm" onClick={() => handleDamage(booking, true)}>Approve Charge</Button>
+                                <Button size="sm" variant="outline" onClick={() => handleDamage(booking, false)}>Reject</Button>
+                              </div>
+                            </div>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

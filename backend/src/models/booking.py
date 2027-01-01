@@ -1,5 +1,6 @@
 from src.models.user import db
 from datetime import datetime
+from src.site_time import today
 
 class Booking(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -10,10 +11,25 @@ class Booking(db.Model):
     total_days = db.Column(db.Integer, nullable=False)
     daily_rate = db.Column(db.Float, nullable=False)
     total_cost = db.Column(db.Float, nullable=False)
-    deposit_amount = db.Column(db.Float, nullable=False)  # Amount paid upfront
-    deposit_percentage = db.Column(db.Integer, default=50)  # 50% or 100%
-    remaining_amount = db.Column(db.Float, default=0)  # Amount due at pickup/return
-    status = db.Column(db.String(20), default='pending')  # pending, confirmed, active, completed, cancelled
+    deposit_amount = db.Column(db.Float, nullable=False)  # Most the renter can be charged for damage
+    deposit_percentage = db.Column(db.Integer, default=50)  # Unused; kept for existing databases
+    remaining_amount = db.Column(db.Float, default=0)  # Unused; kept for existing databases
+    status = db.Column(db.String(20), default='pending')  # see routes/bookings.py
+    
+    # Money (see rental_payments.py)
+    fee_percent = db.Column(db.Float)  # The site's share when this was booked
+    payment_intent_id = db.Column(db.String(255))
+    held_at = db.Column(db.DateTime)  # Card held, request sent to the owner
+    paid_at = db.Column(db.DateTime)  # Card charged
+    refund_amount = db.Column(db.Float, default=0.0)
+    owner_paid_at = db.Column(db.DateTime)
+    problem_note = db.Column(db.Text)
+    problem_status = db.Column(db.String(20))  # open (holds the payout), resolved
+    damage_amount = db.Column(db.Float)
+    damage_note = db.Column(db.Text)
+    damage_status = db.Column(db.String(20))  # requested, charged, rejected
+    damage_intent_id = db.Column(db.String(255))
+    
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -23,7 +39,25 @@ class Booking(db.Model):
     def __repr__(self):
         return f'<Booking {self.id}>'
 
-    def to_dict(self):
+    def _person(self, user, show_contact):
+        person = {
+            'id': user.id,
+            'name': f"{user.first_name} {user.last_name}" if show_contact else user.public_name,
+            'is_identity_verified': user.is_identity_verified
+        }
+        if show_contact:
+            person.update(email=user.email, phone=user.phone)
+        return person
+
+    @property
+    def contact_is_shared(self):
+        """Renter and owner get each other's contact details once a request is accepted and paid"""
+        return bool(self.paid_at) and self.status in ('confirmed', 'active', 'completed')
+
+    def to_dict(self, show_contact=None):
+        from src.rental_payments import owner_payout, payout_date, refund_due
+        if show_contact is None:
+            show_contact = self.contact_is_shared
         return {
             'id': self.id,
             'equipment_id': self.equipment_id,
@@ -34,11 +68,30 @@ class Booking(db.Model):
             'daily_rate': self.daily_rate,
             'total_cost': self.total_cost,
             'deposit_amount': self.deposit_amount,
-            'deposit_percentage': self.deposit_percentage,
-            'remaining_amount': self.remaining_amount,
+            'fee_percent': self.fee_percent,
+            'owner_payout': owner_payout(self),
+            'payout_date': payout_date(self).isoformat(),
+            'paid': bool(self.paid_at),
+            'owner_paid': bool(self.owner_paid_at),
+            'refund_amount': self.refund_amount or 0,
+            'refund_if_cancelled': refund_due(self) if self.status == 'confirmed' else None,
+            'problem_status': self.problem_status,
+            'problem_note': self.problem_note,
+            'damage_status': self.damage_status,
+            'damage_amount': self.damage_amount,
+            'damage_note': self.damage_note,
             'status': self.status,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'equipment': self.equipment.to_dict() if self.equipment else None,
-            'renter': self.renter.to_dict() if self.renter else None
+            'pickup_address': self.equipment.pickup_address if self.equipment and show_contact else None,
+            'renter': self._person(self.renter, show_contact) if self.renter else None,
+            'owner': self._person(self.equipment.owner, show_contact) if self.equipment else None,
+            'can_review': self.can_review,
+            'has_review': bool(self.review)
         }
 
+    @property
+    def can_review(self):
+        """Only a rental paid on the site can be reviewed, once it is over"""
+        over = self.status == 'completed' or (self.status in ('confirmed', 'active') and self.end_date <= today())
+        return bool(self.paid_at) and over and not self.review

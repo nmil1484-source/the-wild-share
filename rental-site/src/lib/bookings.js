@@ -1,0 +1,37 @@
+import { useState, useEffect } from 'react'
+import { bookingsAPI } from './api'
+
+export const money = (amount) => `$${Number(amount).toFixed(2)}`
+
+export const BOOKING_STATUS = {
+  unpaid: { label: 'Card needed', color: 'bg-amber-600' },
+  pending: { label: 'Waiting for owner', color: 'bg-yellow-600' },
+  confirmed: { label: 'Accepted and paid', color: 'bg-emerald-600' },
+  active: { label: 'Picked up', color: 'bg-blue-600' },
+  completed: { label: 'Returned', color: 'bg-green-600' },
+  declined: { label: 'Declined', color: 'bg-slate-500' },
+  cancelled: { label: 'Cancelled', color: 'bg-red-600' },
+  expired: { label: 'Expired', color: 'bg-slate-500' },
+}
+
+export const contactLine = (person) => [person.email, person.phone].filter(Boolean).join(', ')
+
+// Keep in step with refund_due() in backend/src/rental_payments.py
+export const CANCELLATION_RULES = [
+  ['2 or more days before pickup', 'Full refund'],
+  ['The day before pickup', '50% refund'],
+  ['On the pickup day or later', 'No refund'],
+]
+
+export const errorText = (err, fallback) => err.response?.data?.error || fallback
+
+// The server's fee setting, so a change there shows up everywhere. Null until it loads.
+export function useRentalFee() {
+  const [fee, setFee] = useState(null)
+  useEffect(() => {
+    bookingsAPI.getRentalFee().then(({ data }) => setFee(data.fee_percent)).catch(() => {})
+  }, [])
+  return fee
+}
+
+export const feeText = (fee) => (fee === null ? 'our small service fee' : `our ${fee}% service fee`)

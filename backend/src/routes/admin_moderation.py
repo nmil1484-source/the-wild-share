@@ -1,3 +1,6 @@
+import math
+
+import stripe
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
@@ -6,6 +9,9 @@ from src.models.equipment import Equipment
 from src.models.booking import Booking
 from src.models.message import Message
 from src.models.payment import Payment
+from src import rental_payments as money
+from src.rental_payments import has_unfinished_money
+from src.utils.email_notifications import send_booking_email
 
 admin_mod_bp = Blueprint('admin_moderation', __name__)
 
@@ -56,7 +62,7 @@ def get_dashboard_stats():
             'recent_activity': {
                 'users': [u.to_dict() for u in recent_users],
                 'equipment': [e.to_dict() for e in recent_equipment],
-                'bookings': [b.to_dict() for b in recent_bookings]
+                'bookings': [b.to_dict(show_contact=True) for b in recent_bookings]
             }
         }), 200
     except Exception as e:
@@ -120,7 +126,7 @@ def get_user_details(user_id):
             'success': True,
             'user': user.to_dict(),
             'equipment': [e.to_dict() for e in equipment],
-            'bookings': [b.to_dict() for b in bookings]
+            'bookings': [b.to_dict(show_contact=True) for b in bookings]
         }), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -192,6 +198,9 @@ def delete_user(user_id):
         
         if user.is_admin:
             return jsonify({'error': 'Cannot delete admin users'}), 403
+        
+        if any(has_unfinished_money(b) for b in list(user.bookings) + [b for e in user.equipment for b in e.bookings]):
+            return jsonify({'error': 'This user has open bookings or payments. Finish those first.'}), 409
         
         db.session.delete(user)
         db.session.commit()
@@ -306,6 +315,9 @@ def delete_equipment(equipment_id):
         if not equipment:
             return jsonify({'error': 'Equipment not found'}), 404
         
+        if any(has_unfinished_money(b) for b in equipment.bookings):
+            return jsonify({'error': 'This listing has open bookings or payments. Finish those first.'}), 409
+        
         db.session.delete(equipment)
         db.session.commit()
         
@@ -333,7 +345,7 @@ def get_all_bookings():
         
         return jsonify({
             'success': True,
-            'bookings': [b.to_dict() for b in pagination.items],
+            'bookings': [b.to_dict(show_contact=True) for b in pagination.items],
             'total': pagination.total,
             'pages': pagination.pages,
             'current_page': page
@@ -341,3 +353,56 @@ def get_all_bookings():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+
+
+# ==================== RENTAL MONEY ====================
+
+@admin_mod_bp.route('/admin/bookings/<int:booking_id>/problem', methods=['POST'])
+@admin_required
+def resolve_problem(booking_id):
+    """Close a renter's report: refund some, all or none. The owner is paid from what is left."""
+    booking = db.session.get(Booking, booking_id, with_for_update=True)
+    if not booking or booking.problem_status != 'open':
+        return jsonify({'error': 'There is no open problem on this booking'}), 400
+    try:
+        amount = round(float(request.get_json().get('refund_amount')), 2)
+    except (TypeError, ValueError):
+        amount = math.nan
+    if not math.isfinite(amount) or amount < 0:
+        return jsonify({'error': 'Enter the refund, or 0 for none'}), 400
+    try:
+        money.refund(booking, amount)
+    except (money.PaymentProblem, stripe.StripeError) as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 409
+    booking.problem_status = 'resolved'
+    db.session.commit()
+    send_booking_email(booking, 'problem_resolved')
+    send_booking_email(booking, 'problem_resolved_owner')
+    return jsonify({'success': True, 'booking': booking.to_dict(show_contact=True)}), 200
+
+
+@admin_mod_bp.route('/admin/bookings/<int:booking_id>/damage', methods=['POST'])
+@admin_required
+def resolve_damage(booking_id):
+    """Approve a damage report, which charges the renter's saved card and pays the owner, or reject it"""
+    booking = db.session.get(Booking, booking_id, with_for_update=True)
+    if not booking or booking.damage_status != 'requested':
+        return jsonify({'error': 'There is no open damage report on this booking'}), 400
+    approve = request.get_json().get('approve')
+    if approve not in (True, False):
+        return jsonify({'error': 'Choose approve or reject'}), 400
+    if approve:
+        try:
+            money.charge_damage(booking)
+        except (money.PaymentProblem, stripe.StripeError) as e:
+            db.session.rollback()
+            return jsonify({'error': f'{e} You can try again; nobody is charged twice.'}), 409
+    elif booking.damage_intent_id:
+        return jsonify({'error': 'A charge was already started. Approve again to finish it, or refund it in Stripe.'}), 409
+    else:
+        booking.damage_status = 'rejected'
+    db.session.commit()
+    send_booking_email(booking, 'damage_charged' if approve else 'damage_rejected')
+    send_booking_email(booking, 'damage_charged_owner' if approve else 'damage_rejected_owner')
+    return jsonify({'success': True, 'booking': booking.to_dict(show_contact=True)}), 200

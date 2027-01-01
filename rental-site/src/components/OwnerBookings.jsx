@@ -1,0 +1,106 @@
+import { useState, useEffect } from 'react'
+import { Badge } from '@/components/ui/badge.jsx'
+import { Button } from '@/components/ui/button.jsx'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card.jsx'
+import { bookingsAPI } from '../lib/api'
+import ReportDialog from './ReportDialog'
+import { BOOKING_STATUS, contactLine, errorText, money } from '../lib/bookings'
+
+const ACTIONS = {
+  pending: [
+    { status: 'confirmed', label: 'Accept' },
+    { status: 'declined', label: 'Decline', variant: 'outline' },
+  ],
+  confirmed: [
+    { status: 'active', label: 'Mark as Picked Up' },
+    { status: 'cancelled', label: 'Cancel Booking', variant: 'outline', confirm: 'Cancel this booking? The renter gets a full refund.' },
+  ],
+  active: [{ status: 'completed', label: 'Mark as Returned' }],
+}
+
+const DAMAGE_STATUS = { requested: 'waiting for our review', charged: 'approved and paid', rejected: 'not approved' }
+
+const canReportDamage = (booking) =>
+  ['active', 'completed'].includes(booking.status) && booking.deposit_amount > 0 && !booking.damage_status
+
+const payoutNote = (booking) => {
+  if (booking.owner_paid) return ' (paid)'
+  return booking.paid && booking.owner_payout > 0 ? ` (on ${booking.payout_date})` : ''
+}
+
+export default function OwnerBookings() {
+  const [bookings, setBookings] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [damaged, setDamaged] = useState(null)
+
+  const load = () => bookingsAPI.getOwnerBookings()
+    .then(({ data }) => setBookings(data.filter((booking) => booking.status !== 'unpaid')))
+    .catch(() => setError('We could not load your booking requests. Please refresh the page.'))
+
+  useEffect(() => { load() }, [])
+
+  const update = async (booking, action) => {
+    if (action.confirm && !confirm(action.confirm)) return
+    setBusy(true)
+    setError(null)
+    try {
+      await bookingsAPI.updateStatus(booking.id, action.status)
+    } catch (err) {
+      setError(errorText(err, 'We could not update the booking. Please try again.'))
+    }
+    await load()
+    setBusy(false)
+  }
+
+  if (bookings.length === 0 && !error) return null
+
+  return (
+    <div className="space-y-4 mb-8">
+      <h3 className="text-xl font-semibold">Booking Requests</h3>
+      <p className="text-sm text-muted-foreground">
+        Accepting a request charges the renter's card. We pay you the day after pickup. Requests expire after 6 days.
+      </p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {bookings.map((booking) => (
+        <Card key={booking.id}>
+          <CardHeader>
+            <div className="flex justify-between items-start gap-4">
+              <div>
+                <CardTitle>{booking.equipment?.name}</CardTitle>
+                <CardDescription>{booking.start_date} to {booking.end_date}</CardDescription>
+              </div>
+              <Badge className={BOOKING_STATUS[booking.status]?.color}>
+                {booking.status === 'pending' ? 'New request' : BOOKING_STATUS[booking.status]?.label || booking.status}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="text-sm space-y-1">
+            <p><strong>Renter:</strong> {booking.renter?.name}{booking.renter?.is_identity_verified && ' (ID verified)'}</p>
+            {booking.renter?.email && <p><strong>Contact:</strong> {contactLine(booking.renter)}</p>}
+            <p><strong>Renter pays:</strong> {money(booking.total_cost)}{booking.refund_amount > 0 && `, refunded ${money(booking.refund_amount)}`}</p>
+            <p><strong>You receive:</strong> {money(booking.owner_payout)} after the {booking.fee_percent}% service fee{payoutNote(booking)}</p>
+            {booking.deposit_amount > 0 && <p><strong>Deposit:</strong> up to {money(booking.deposit_amount)} for approved damage</p>}
+            {booking.problem_status === 'open' && <p className="text-amber-700">The renter reported a problem, so your payout is on hold: {booking.problem_note}</p>}
+            {booking.damage_status && <p><strong>Damage report:</strong> {money(booking.damage_amount)}, {DAMAGE_STATUS[booking.damage_status]}</p>}
+          </CardContent>
+          {(ACTIONS[booking.status] || canReportDamage(booking)) && (
+            <CardFooter className="flex gap-2 flex-wrap">
+              {(ACTIONS[booking.status] || []).map((action) => (
+                <Button key={action.status} size="sm" variant={action.variant} disabled={busy} onClick={() => update(booking, action)}>
+                  {action.label}
+                </Button>
+              ))}
+              {canReportDamage(booking) && (
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => setDamaged(booking)}>Report Damage</Button>
+              )}
+            </CardFooter>
+          )}
+        </Card>
+      ))}
+      {damaged && (
+        <ReportDialog kind="damage" booking={damaged} onClose={() => setDamaged(null)} onSent={() => { setDamaged(null); load() }} />
+      )}
+    </div>
+  )
+}

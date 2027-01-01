@@ -33,14 +33,11 @@ def create_review(booking_id):
     if booking.renter_id != user_id:
         return jsonify({'error': 'Only the renter can review this booking'}), 403
     
-    # Check if booking is completed
-    if booking.status != 'completed':
-        return jsonify({'error': 'Can only review completed bookings'}), 400
-    
-    # Check if review already exists
-    existing_review = Review.query.filter_by(booking_id=booking_id).first()
-    if existing_review:
+    if booking.review:
         return jsonify({'error': 'Review already exists for this booking'}), 400
+    
+    if not booking.can_review:
+        return jsonify({'error': 'You can review a rental you paid for on The Wild Share once it is over'}), 400
     
     # Get equipment and owner
     equipment = Equipment.query.get(booking.equipment_id)
@@ -135,14 +132,11 @@ def can_review_booking(booking_id):
     if booking.renter_id != user_id:
         return jsonify({'can_review': False, 'reason': 'Not your booking'}), 200
     
-    # Check if booking is completed
-    if booking.status != 'completed':
-        return jsonify({'can_review': False, 'reason': 'Booking not completed'}), 200
-    
-    # Check if review already exists
-    existing_review = Review.query.filter_by(booking_id=booking_id).first()
-    if existing_review:
+    if booking.review:
         return jsonify({'can_review': False, 'reason': 'Already reviewed'}), 200
+    
+    if not booking.can_review:
+        return jsonify({'can_review': False, 'reason': 'Not a finished rental paid on the site'}), 200
     
     return jsonify({'can_review': True}), 200
 
