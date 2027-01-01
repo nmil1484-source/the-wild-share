@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { X } from 'lucide-react'
+import PlaceInput from './PlaceInput'
 import { AgreementChecks, DocumentText } from './Agreement'
 import { answerTo, useAgreements } from '../lib/agreements'
 import { equipmentAPI } from '../lib/api'
@@ -118,7 +119,7 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="location">City and state</Label>
-              <Input id="location" required maxLength={255} placeholder="San Diego, CA" value={form.location} onChange={set('location')} />
+              <PlaceInput id="location" required maxLength={255} placeholder="San Diego, CA" value={form.location} onChange={(location) => setForm({ ...form, location })} />
             </div>
             <div>
               <Label htmlFor="pickup_address">Pickup address</Label>

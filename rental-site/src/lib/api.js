@@ -34,6 +34,7 @@ export const authAPI = {
 // Equipment API
 export const equipmentAPI = {
   search: (params) => api.get('/equipment', { params }),
+  searchMap: (params) => api.get('/equipment/map', { params }),
   getById: (id) => api.get(`/equipment/${id}`),
   create: (data) => api.post('/equipment', data),
   update: (id, data) => api.put(`/equipment/${id}`, data),
@@ -44,6 +45,11 @@ export const equipmentAPI = {
 };
 
 // Bookings API
+export const placesAPI = {
+  suggest: (q) => api.get('/places', { params: { q } }),
+  nearest: (latitude, longitude) => api.get('/places', { params: { latitude, longitude } }),
+}
+
 export const bookingsAPI = {
   create: (data) => api.post('/bookings', data),
   getById: (id) => api.get(`/bookings/${id}`),

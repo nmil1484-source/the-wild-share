@@ -1,3 +1,4 @@
+import math
 import re
 
 from flask import Blueprint, request, jsonify
@@ -6,7 +7,7 @@ from src import agreements
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.review import Review
-from src.places import place_matches
+from src.places import locate, nearest_town, place_matches, squared_miles, suggest
 from src.closing import close_listing, listing_is_busy
 from src.routes.bookings import can_take_bookings, open_for, parse_dates
 from src.routes.messages import hide_contact_details
@@ -28,19 +29,30 @@ def to_owner_dict(equipment):
             'rejection_reason': equipment.rejection_reason if equipment.approval_status == 'rejected' else None}
 
 
-@equipment_bp.route('/equipment', methods=['GET'])
-def get_all_equipment():
+MAP_LIMIT = 500
+
+
+class BadSearch(Exception):
+    """The message is shown to the person"""
+
+
+@equipment_bp.errorhandler(BadSearch)
+def bad_search(e):
+    return jsonify({'error': str(e)}), 400
+
+
+def search_listings():
     """
-    Search the listings
+    The listings that match the address, in order, and the place they are near if we know where it is
     
     Query Parameters:
     - search: words that must all appear in the name, description, specs, category or location
-    - location: a city, a state, or both
+    - location: a city, a state, both, or a ZIP code
+    - within: miles around that place (default 25). 0 means only listings that name the place.
     - category
     - min_price, max_price: daily price
     - start_date, end_date: only items that can be booked for all of these days
-    - sort_by: newest (default, promoted first), price_asc, price_desc, rating, featured (for the home page)
-    - limit (default 50, at most 100), offset
+    - sort_by: newest (default, promoted first), price_asc, price_desc, rating, distance, featured (for the home page)
     """
     query = Equipment.listed()
     
@@ -51,7 +63,12 @@ def get_all_equipment():
         )))
     
     place = request.args.get('location', '').strip()
-    if place:
+    center = locate(place)
+    away = squared_miles(Equipment.latitude, Equipment.longitude, center) if center else None
+    within = min(max(request.args.get('within', 25, type=int), 0), 500)
+    if place and center and within:
+        query = query.filter(or_(place_matches(Equipment.location, place), away <= within * within))
+    elif place:
         query = query.filter(place_matches(Equipment.location, place))
     
     category = request.args.get('category')
@@ -69,7 +86,7 @@ def get_all_equipment():
     if request.args.get('start_date') or request.args.get('end_date'):
         start, end, error = parse_dates(request.args)
         if error:
-            return jsonify({'error': error}), 400
+            raise BadSearch(error)
         query = query.filter(*open_for(start, end))
     
     # Listings with an active paid boost come first, and the website labels them
@@ -82,8 +99,23 @@ def get_all_equipment():
         'rating': (func.coalesce(Equipment.average_rating, 0).desc(), *newest),
         'featured': (case((Equipment.homepage_featured_expires_at > now, 0), else_=1), boosted_first, *newest),
     }
+    if center:
+        orders['distance'] = (away.is_(None), away, *newest)
     query = query.order_by(*orders.get(request.args.get('sort_by'), (boosted_first, *newest)))
-    
+    return query, center
+
+
+def to_search_dict(item, center):
+    result = item.to_dict()
+    if center and item.latitude is not None:
+        result['miles_away'] = round(math.sqrt(squared_miles(item.latitude, item.longitude, center)))
+    return result
+
+
+@equipment_bp.route('/equipment', methods=['GET'])
+def get_all_equipment():
+    """One page of search_listings. Takes its filters, limit (default 50, at most 100) and offset."""
+    query, center = search_listings()
     limit = min(max(request.args.get('limit', 50, type=int), 1), 100)
     offset = max(request.args.get('offset', 0, type=int), 0)
     
@@ -95,12 +127,37 @@ def get_all_equipment():
     
     # Return results with metadata
     return jsonify({
-        'equipment': [item.to_dict() for item in equipment_list],
+        'equipment': [to_search_dict(item, center) for item in equipment_list],
+        'near': bool(center),
         'total_count': total_count,
         'limit': limit,
         'offset': offset,
         'has_more': (offset + limit) < total_count
     }), 200
+
+@equipment_bp.route('/equipment/map', methods=['GET'])
+def get_equipment_map():
+    """The same search as points on a map, at the town and not the address"""
+    query, center = search_listings()
+    found = query.filter(Equipment.latitude.isnot(None))
+    return jsonify({
+        'equipment': [to_search_dict(item, center) for item in found.limit(MAP_LIMIT)],
+        'total_count': query.order_by(None).count(),
+        'center': center,
+    }), 200
+
+
+@equipment_bp.route('/places', methods=['GET'])
+def get_places():
+    """Suggest towns for `q`, or name the town closest to `latitude` and `longitude`"""
+    latitude, longitude = (request.args.get(name, type=float) for name in ('latitude', 'longitude'))
+    if latitude is None or longitude is None:
+        return jsonify({'places': suggest(request.args.get('q', ''))}), 200
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise BadSearch('We could not use that location')
+    town = nearest_town(latitude, longitude)
+    return jsonify({'places': [town] if town else []}), 200
+
 
 @equipment_bp.route('/equipment/search', methods=['GET'])
 def search_equipment():

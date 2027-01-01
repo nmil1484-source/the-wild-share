@@ -13,7 +13,7 @@ export default function HomeSearch({ onSearch }) {
       onSubmit={(e) => { e.preventDefault(); onSearch({ search: search.trim(), location: location.trim() }) }}
     >
       <input className={box} aria-label="What do you need?" placeholder="What do you need?" value={search} onChange={(e) => setSearch(e.target.value)} />
-      <input className={`${box} border-t sm:border-t-0 sm:border-l`} aria-label="City or state" placeholder="City or state" value={location} onChange={(e) => setLocation(e.target.value)} />
+      <input className={`${box} border-t sm:border-t-0 sm:border-l`} aria-label="City or state" placeholder="City, state or ZIP" value={location} onChange={(e) => setLocation(e.target.value)} />
       <Button type="submit" size="lg" className="h-12 bg-emerald-600 hover:bg-emerald-700"><Search className="h-5 w-5 mr-2" />Search</Button>
     </form>
   )
