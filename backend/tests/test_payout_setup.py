@@ -54,6 +54,8 @@ def test_bank_setup_creates_one_recipient_account(client, signup, accounts):
     _, _, account, version = accounts.calls[0]
     assert version == '2026-12-16.endive'
     assert account['contact_email'] == owner.email and account['dashboard'] == 'express'
+    assert account['defaults']['profile']['business_url'] == f'https://thewildshare.com/people/{owner.id}'
+    assert account['defaults']['profile']['product_description']
     assert account['configuration'] == {'recipient': {'capabilities': {'stripe_balance': {'stripe_transfers': {'requested': True}}}}}
     assert accounts.calls[1][2]['use_case']['type'] == 'account_onboarding'
 

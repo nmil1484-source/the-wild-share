@@ -79,7 +79,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             {booking.renter?.email && <p><strong>Contact:</strong> {contactLine(booking.renter)}</p>}
             <p><strong>Renter pays:</strong> {money(booking.total_cost)}{booking.refund_amount > 0 && `, refunded ${money(booking.refund_amount)}`}</p>
             <p><strong>You receive:</strong> {money(booking.owner_payout)} after the {booking.fee_percent}% service fee{payoutNote(booking)}</p>
-            {booking.deposit_amount > 0 && <p><strong>Deposit:</strong> up to {money(booking.deposit_amount)} for approved damage</p>}
+            {booking.deposit_amount > 0 && <p><strong>Damage limit:</strong> up to {money(booking.deposit_amount)} for approved damage</p>}
             {booking.problem_status === 'open' && <p className="text-amber-700">The renter reported a problem, so your payout is on hold: {booking.problem_note}</p>}
             {booking.damage_status && <p><strong>Damage report:</strong> {money(booking.damage_amount)}, {DAMAGE_STATUS[booking.damage_status]}</p>}
           </CardContent>

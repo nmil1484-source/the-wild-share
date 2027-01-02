@@ -50,11 +50,11 @@ const topics = (fee) => [
       'Open the listing from My Equipment, choose the days on its calendar and press "Block Days". To stop all new requests for a while, pause the listing.',
     ]],
     ['What if my gear comes back damaged?', [
-      'Press "Report Damage" on the booking within 14 days of the return date. We review each report and hear from both sides. If we approve it, we charge the renter\'s card, up to the deposit you set.',
+      'Press "Report Damage" on the booking within 14 days of the return date. We review each report and hear from both sides. If we approve it, we charge the renter\'s card, up to the damage limit you set.',
       'Take photos before pickup and after return. They make this much easier.',
     ]],
-    ['How should I choose a deposit?', [
-      'The deposit is the most a renter can be charged for damage. Renters do not pay it up front. If you set none, you cannot claim damage through the site.',
+    ['How should I choose a damage limit?', [
+      'It is the most a renter can be charged if your item is damaged, lost or not returned. Think of what it would cost to repair or replace. Renters do not pay it up front. If you set it to 0, you cannot claim damage through the site.',
     ]],
   ]],
   ['Staying safe', [
@@ -63,6 +63,7 @@ const topics = (fee) => [
     ]],
     ['Why are phone numbers hidden in messages?', [
       'We hide phone numbers and email addresses until a booking is accepted and paid. It keeps your details private, and your money protected.',
+      'After that, the renter gets the owner\'s email address. Owners choose under My Equipment whether to share their phone number too.',
     ]],
     ['How do I report a listing or a person?', [
       'Press "Report" on the listing, the person\'s page or your conversation with them. We check every report and do not tell them who sent it.',
@@ -104,7 +105,7 @@ export default function HelpPage({ fee }) {
     <div className="max-w-3xl mx-auto space-y-8">
       <div className="space-y-4">
         <h2 className="text-3xl font-bold">How can we help?</h2>
-        <Input type="search" aria-label="Search help" placeholder="Search help, for example refund or deposit" className="bg-white h-12" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input type="search" aria-label="Search help" placeholder="Search help, for example refund or damage" className="bg-white h-12" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {shown.map(([title, questions]) => (
         <section key={title}>

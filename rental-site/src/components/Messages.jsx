@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { messagesAPI } from '../lib/api'
 import { errorText } from '../lib/bookings'
+import { listingPath, openHere } from '../lib/navigation'
 
 const REFRESH_SECONDS = 10
 const PAGE_SIZE = 100
@@ -129,7 +130,7 @@ function Thread({ conversation, userId, onBack, onChange, onReport }) {
 }
 
 /** The inbox. Pass `start` to open a conversation, including one with no messages yet. */
-export default function Messages({ user, start, onChange, onReport }) {
+export default function Messages({ user, start, onChange, onReport, onOpenListing }) {
   const [conversations, setConversations] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [selected, setSelected] = useState(start || null)
@@ -148,6 +149,13 @@ export default function Messages({ user, start, onChange, onReport }) {
 
   return (
     <div className="max-w-6xl mx-auto">
+      {selected && (
+        <Button asChild variant="ghost" size="sm" className="-ml-3 mb-4 max-w-full">
+          <a href={listingPath(selected.equipment_id)} onClick={(e) => openHere(e, () => onOpenListing(selected.equipment_id))}>
+            <ChevronLeft className="h-4 w-4 mr-1 shrink-0" /><span className="truncate">Back to {selected.equipment_name}</span>
+          </a>
+        </Button>
+      )}
       <h2 className="text-3xl font-bold mb-8">Messages</h2>
       <div className="grid md:grid-cols-3 gap-6">
         <div className={selected ? 'hidden md:block' : ''}>

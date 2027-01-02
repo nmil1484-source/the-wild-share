@@ -393,7 +393,7 @@ def report_problem(booking_id):
 @bookings_bp.route('/bookings/<int:booking_id>/damage', methods=['POST'])
 @jwt_required()
 def report_damage(booking_id):
-    """An owner asks for up to the deposit. Nothing is charged until an admin approves."""
+    """An owner asks for up to the damage limit. Nothing is charged until an admin approves."""
     booking = db.session.get(Booking, booking_id, with_for_update=True)
     if not booking or booking.equipment.owner_id != int(get_jwt_identity()):
         return jsonify({'error': 'Booking not found'}), 404
@@ -413,7 +413,7 @@ def report_damage(booking_id):
     if booking.damage_status:
         return jsonify({'error': 'You already reported damage on this rental'}), 400
     if not (math.isfinite(amount) and 1 <= amount <= booking.deposit_amount):
-        return jsonify({'error': f'Enter an amount from $1 up to the ${booking.deposit_amount:.2f} deposit'}), 400
+        return jsonify({'error': f'Enter an amount from $1 up to the ${booking.deposit_amount:.2f} damage limit'}), 400
     
     booking.damage_amount, booking.damage_note, booking.damage_status = amount, note[:2000], 'requested'
     db.session.commit()

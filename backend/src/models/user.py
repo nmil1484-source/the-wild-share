@@ -10,6 +10,7 @@ class User(db.Model):
     first_name = db.Column(db.String(80), nullable=False)
     last_name = db.Column(db.String(80), nullable=False)
     phone = db.Column(db.String(20))
+    share_phone = db.Column(db.Boolean, default=False)  # As an owner: show it to renters whose booking they accepted
     user_type = db.Column(db.String(20), default='renter')  # owner, renter, both
     profile_image_url = db.Column(db.String(255))
     bio = db.Column(db.Text)  # About me section
@@ -70,6 +71,7 @@ class User(db.Model):
             'first_name': self.first_name,
             'last_name': self.last_name,
             'phone': self.phone,
+            'share_phone': bool(self.share_phone),
             'user_type': self.user_type,
             'profile_image_url': self.profile_image_url,
             'bio': self.bio,

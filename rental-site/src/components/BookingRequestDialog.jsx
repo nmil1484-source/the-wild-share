@@ -18,11 +18,11 @@ export function PriceSummary({ price }) {
         <span>{money(price.total_cost)}</span>
       </div>
       <p className="text-muted-foreground">
-        This is all you pay. It includes our {price.fee_percent}% service fee, which comes out of the owner&apos;s share.
+        This is all you pay. No added fees.
       </p>
       {price.deposit_amount > 0 && (
         <p className="text-muted-foreground">
-          Deposit: {money(price.deposit_amount)}. We do not charge it up front. It is the most you can be charged if the owner reports damage and we approve it.
+          No deposit to pay. If the item is damaged, lost or not returned, the most your card can be charged is {money(price.deposit_amount)}, and only after we review it.
         </p>
       )}
     </div>

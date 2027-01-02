@@ -302,7 +302,7 @@ def create_equipment():
         image_urls=json.dumps(image_urls) if image_urls else None,  # All images as JSON
         location=data.get('location'),
         pickup_address=data.get('pickup_address'),
-        security_deposit=float(data.get('security_deposit') or 0),  # Owner-specified deposit
+        security_deposit=float(data.get('security_deposit') or 0),  # Damage limit
         is_available=data.get('is_available', True)
     )
     

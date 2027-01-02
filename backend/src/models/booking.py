@@ -46,7 +46,9 @@ class Booking(db.Model):
             'is_identity_verified': user.is_identity_verified
         }
         if show_contact:
-            person.update(email=user.email, phone=user.phone)
+            # Owners choose whether renters see their number. They always see the renter's.
+            hidden = user.id != self.renter_id and not user.share_phone
+            person.update(email=user.email, phone=None if hidden else user.phone)
         return person
 
     @property
