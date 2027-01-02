@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
-import { feeText, money, useBoostsOn, useRentalFee } from '../lib/bookings'
+import { feeFor, feeText, money, useBoostsOn, useRentalFee } from '../lib/bookings'
 
 const BOOSTS = [
   ['boost_7_days', 'Boost 7 Days', 2.99, 'Top of search results for 7 days'],
@@ -30,7 +30,7 @@ function Example({ fee }) {
   const [price, setPrice] = useState('50')
   const [days, setDays] = useState('2')
   const total = Math.max(0, Number(price) || 0) * Math.max(0, Math.floor(Number(days)) || 0)
-  const ours = Math.round(total * (fee ?? 0)) / 100
+  const ours = fee ? feeFor(total, fee) : 0
   return (
     <Card>
       <CardHeader><CardTitle className="text-xl">If you own gear</CardTitle></CardHeader>
@@ -47,10 +47,10 @@ function Example({ fee }) {
         </div>
         <dl className="space-y-1" aria-live="polite">
           <div className="flex justify-between"><dt>Renter pays</dt><dd>{money(total)}</dd></div>
-          <div className="flex justify-between text-muted-foreground"><dt>Service fee{fee !== null && ` (${fee}%)`}</dt><dd>{fee === null ? '...' : `-${money(ours)}`}</dd></div>
+          <div className="flex justify-between text-muted-foreground"><dt>Service fee</dt><dd>{fee === null ? '...' : `-${money(ours)}`}</dd></div>
           <div className="flex justify-between border-t pt-2 text-xl font-bold text-emerald-700"><dt>You keep</dt><dd>{fee === null ? '...' : money(total - ours)}</dd></div>
         </dl>
-        <p className="text-sm text-muted-foreground">We send your money the day after pickup.</p>
+        <p className="text-sm text-muted-foreground">{fee && `The fee is ${fee.percent}% of the rental${fee.minimum > 0 ? `, and at least $${fee.minimum}` : ''}. `}We send your money the day after the return date.</p>
       </CardContent>
     </Card>
   )
@@ -62,7 +62,7 @@ export default function PricingPage({ onBoostClick, onBrowse, onList }) {
   return (
     <div className="mx-auto max-w-5xl space-y-12">
       <div className="text-center">
-        <h1 className="text-3xl md:text-4xl font-bold">Free to list. {fee === null ? 'A small fee' : `${fee}%`} when it rents.</h1>
+        <h1 className="text-3xl md:text-4xl font-bold">Free to list. {fee === null ? 'A small fee' : `${fee.percent}%`} when it rents.</h1>
         <p className="mt-3 text-lg text-muted-foreground">Renters pay the listed price and nothing on top.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700" onClick={onList}>List Your Gear</Button>

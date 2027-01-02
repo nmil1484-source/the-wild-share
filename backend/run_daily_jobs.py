@@ -62,7 +62,7 @@ def reminder_due(booking):
     if booking.start_date < today() <= booking.due_back <= tomorrow and not booking.return_reminded_at:
         return 'return'
     # Only once the owner marked it as picked up, or we can't know it is out
-    if booking.status == 'active' and today() > booking.due_back and not booking.overdue_reminded_at:
+    if booking.status == 'active' and today() > booking.due_back and not booking.overdue_reminded_at and not booking.renter_returned_on:
         return 'overdue'
     return None
 

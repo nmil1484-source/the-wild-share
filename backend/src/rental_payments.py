@@ -3,7 +3,7 @@ The money side of a rental. Stripe does the work; this decides how much and when
 
     request   the renter's card is held for the rental price, not charged
     accept    the held amount is charged, and the site keeps it
-    day after pickup    the owner is paid, minus the service fee
+    day after return    the owner is paid, minus the service fee
     cancel    before acceptance the hold is released; afterwards refund_due() applies
     damage    nothing is taken up front; an admin approves any charge to the saved card
     late      a fee for each day after the return date, approved and charged like damage
@@ -46,6 +46,17 @@ def read_fee_percent():
 RENTAL_FEE_PERCENT = read_fee_percent()
 
 
+def read_fee_minimum():
+    """The least a rental costs the owner, so card costs don't eat a small one. RENTAL_FEE_MINIMUM changes it."""
+    minimum = float(os.environ.get('RENTAL_FEE_MINIMUM') or 5)
+    if not 0 <= minimum < 1000:
+        raise RuntimeError('RENTAL_FEE_MINIMUM must be at least 0 and less than 1000')
+    return minimum
+
+
+RENTAL_FEE_MINIMUM = read_fee_minimum()
+
+
 class PaymentProblem(Exception):
     """A payment step that can't go ahead, with a message for the person"""
 
@@ -55,8 +66,13 @@ def to_cents(amount):
     return int(round(amount * 100))
 
 
-def payout_after_fee(amount, percent):
-    return round(amount - round(amount * percent / 100, 2), 2)
+def fee_for(amount, percent, minimum=0):
+    """The service fee on an amount. Never more than the amount itself."""
+    return min(round(amount, 2), max(round(amount * percent / 100, 2), minimum))
+
+
+def payout_after_fee(amount, percent, minimum=0):
+    return round(amount - fee_for(amount, percent, minimum), 2)
 
 
 def kept_amount(booking):
@@ -64,10 +80,14 @@ def kept_amount(booking):
     return round(booking.total_cost - (booking.refund_amount or 0), 2)
 
 
-def owner_payout(booking):
-    """What the owner gets, at the fee in force when the booking was made"""
+def service_fee(booking):
+    """The site's share, at the fee in force when the booking was made"""
     percent = RENTAL_FEE_PERCENT if booking.fee_percent is None else booking.fee_percent
-    return payout_after_fee(kept_amount(booking), percent)
+    return fee_for(kept_amount(booking), percent, booking.fee_minimum or 0)
+
+
+def owner_payout(booking):
+    return round(kept_amount(booking) - service_fee(booking), 2)
 
 
 def record(booking, payment_type, amount, stripe_id):
@@ -178,7 +198,18 @@ def refund(booking, amount):
 # ---------- Paying owners ----------
 
 def payout_date(booking):
-    return booking.start_date + timedelta(days=1)
+    """
+    The day after the return, so a renter can report a problem during the whole rental.
+
+    An early return counts only once both sides confirmed it, or an owner could mark one to be paid sooner.
+    A late return doesn't hold the payout up: the owner earned it, and the late fee is charged apart from it.
+    """
+    if booking.status == 'cancelled':
+        return booking.start_date + timedelta(days=1)
+    last_day = booking.due_back
+    if booking.owner_returned_on and booking.renter_returned_on:
+        last_day = min(last_day, max(booking.owner_returned_on, booking.renter_returned_on))
+    return last_day + timedelta(days=1)
 
 
 def payout_is_due(booking):

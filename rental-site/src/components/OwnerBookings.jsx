@@ -12,7 +12,7 @@ import ExtendDialog from './ExtendDialog'
 import ReportDialog from './ReportDialog'
 import { RenterReviewsDialog, ReviewRenterDialog } from './RenterReviews'
 import { Rating, Stars } from './Stars'
-import { bookingBadge, dateRange, dateText, errorText, money, monthText, phoneText } from '../lib/bookings'
+import { bookingBadge, dateRange, dateText, errorText, money, monthText, phoneText, returnText } from '../lib/bookings'
 
 const ACTIONS = {
   pending: [
@@ -117,7 +117,9 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             </p>
             {booking.renter?.phone && <p><strong>Phone:</strong> <a className="underline" href={`tel:${booking.renter.phone}`}>{phoneText(booking.renter.phone)}</a></p>}
             <p><strong>Renter pays:</strong> {money(booking.total_cost)}{booking.refund_amount > 0 && `, refunded ${money(booking.refund_amount)}`}</p>
-            <p><strong>You receive:</strong> {money(booking.owner_payout)} after the {booking.fee_percent}% service fee{payoutNote(booking)}</p>
+            <p><strong>You receive:</strong> {money(booking.owner_payout)} after our {money(booking.service_fee)} service fee{payoutNote(booking)}</p>
+            {returnText(booking) && <p><strong>Return:</strong> {returnText(booking)}</p>}
+            {booking.status === 'active' && booking.renter_returned_on && <p className="text-amber-700">The renter says it is back. If you have it, check it and press &quot;Mark as Returned&quot;. If not, message the renter.</p>}
             {booking.deposit_amount > 0 && <p><strong>Damage limit:</strong> up to {money(booking.deposit_amount)} for approved damage</p>}
             {booking.problem_status === 'open' && <p className="text-amber-700">The renter reported a problem, so your payout is on hold: {booking.problem_note}</p>}
             {booking.renter_review && <p className="flex flex-wrap items-center gap-2"><strong>Your review:</strong> <Stars value={booking.renter_review.rating} /> {booking.renter_review.text}</p>}
@@ -125,7 +127,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             {booking.damage_answer && <p className="break-words"><strong>The renter says:</strong> {booking.damage_answer}</p>}
             {booking.late_status && <p><strong>Late return:</strong> {booking.late_days} {booking.late_days === 1 ? 'day' : 'days'}, {money(booking.late_amount)}, {REPORT_STATUS[booking.late_status]}</p>}
             {booking.late_answer && <p className="break-words"><strong>The renter says:</strong> {booking.late_answer}</p>}
-            {booking.status === 'active' && booking.can_report_late && <p className="text-amber-700">This was due back on {dateText(booking.due_back)}. If you have it, press &quot;Mark as Returned&quot;. If not, message the renter.</p>}
+            {booking.status === 'active' && booking.can_report_late && !booking.renter_returned_on && <p className="text-amber-700">This was due back on {dateText(booking.due_back)}. If you have it, press &quot;Mark as Returned&quot;. If not, message the renter.</p>}
             {booking.status === 'confirmed' && !hasPhotos(booking, 'pickup') && (
               <div className="mt-3 flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
                 <Camera className="h-5 w-5 shrink-0" />
@@ -172,7 +174,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
   return (
     <div className="space-y-8">
       <p className="text-sm text-muted-foreground">
-        Accepting a request charges the renter's card. We pay you the day after pickup. Requests expire after 24 hours.
+        Accepting a request charges the renter's card. We pay you the day after the return date. Requests expire after 24 hours.
       </p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {GROUPS.map(([title, statuses]) => {

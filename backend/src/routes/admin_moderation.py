@@ -4,7 +4,7 @@ import stripe
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.booking import Booking
@@ -79,8 +79,10 @@ NEEDS_DECISION = or_(Booking.problem_status == 'open', Booking.damage_status == 
 def get_dashboard_stats():
     """Counts and money for the admin overview"""
     kept = Booking.total_cost - func.coalesce(Booking.refund_amount, 0)
+    share, least = kept * Booking.fee_percent / 100, func.coalesce(Booking.fee_minimum, 0)
+    fee = case((share >= least, share), (kept < least, kept), else_=least)  # same as rental_payments.fee_for
     rented, fees = db.session.query(
-        func.coalesce(func.sum(kept), 0), func.coalesce(func.sum(kept * Booking.fee_percent / 100), 0)
+        func.coalesce(func.sum(kept), 0), func.coalesce(func.sum(fee), 0)
     ).filter(Booking.paid_at.isnot(None)).one()
     people = User.query.filter(User.deleted_at.is_(None))
     listings = Equipment.query.filter(Equipment.deleted_at.is_(None))

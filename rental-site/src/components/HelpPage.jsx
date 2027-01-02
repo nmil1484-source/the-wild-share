@@ -25,7 +25,7 @@ const topics = (fee) => [
       'If the owner cancels, you get all your money back.',
     ]],
     ['What if the gear is broken or not as described?', [
-      'Tell us the same day. Open My Bookings and press "Report a Problem". We hold the owner\'s money while we look into it, then decide on a refund. We pay the owner the day after pickup, so do not wait.',
+      'Tell us the same day. Open My Bookings and press "Report a Problem". We hold the owner\'s money while we look into it, then decide on a refund. We pay the owner the day after the rental ends, so do not wait.',
     ]],
     ['What if I bring it back late?', [
       'You have until the end of the return day. After that, the late fee is one and a half times the daily price for each day, for up to 3 days. You see the amount before you send a request.',
@@ -63,7 +63,8 @@ const topics = (fee) => [
       'Yes. We email you and the renter the day before pickup, and again before the gear is due back.',
     ]],
     ['When do I get paid?', [
-      'We charge the renter when you accept, and send your money to your Stripe account the day after pickup. Waiting a day gives the renter time to tell us if the gear was not as described.',
+      'We charge the renter when you accept, and send your money to your Stripe account the day after the return date. Waiting until then gives the renter time to tell us if something was wrong.',
+      'If the gear comes back early and you both confirm it, we pay you the day after that. A late return does not delay your payout. If the renter reports a problem, we hold the payout for that rental only.',
       'Stripe then pays it into your bank account, which usually takes about 2 business days. Your first payout can take 1 to 2 weeks while Stripe sets you up.',
       'If the renter reports a problem before you are paid, we hold the money until we have looked into it. If a renter cancels late and you keep part of the price, it arrives on the same schedule.',
     ]],

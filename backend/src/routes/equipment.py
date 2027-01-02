@@ -8,6 +8,7 @@ from src.allowed_gear import name_problem
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.review import Review
+from src.rental_payments import RENTAL_FEE_MINIMUM
 from src.places import locate, nearest_town, place_matches, squared_miles, suggest
 from src.closing import close_listing, listing_is_busy
 from src.routes.bookings import can_take_bookings, open_for, parse_dates
@@ -256,6 +257,29 @@ def get_equipment(equipment_id):
     )
     return jsonify(equipment_data), 200
 
+def price_problem(data):
+    """A price has to leave the owner something after the smallest fee"""
+    for name in ('daily_price', 'weekly_price', 'monthly_price'):
+        if name in data and (data[name] or name == 'daily_price'):
+            try:
+                price = float(data[name])
+            except (TypeError, ValueError):
+                return 'Enter prices as numbers'
+            if not math.isfinite(price) or price <= RENTAL_FEE_MINIMUM:
+                return f'Each price must be more than ${RENTAL_FEE_MINIMUM:g}, which is our smallest service fee.'
+    return None
+
+
+@equipment_bp.route('/equipment/price-guide', methods=['GET'])
+def get_price_guide():
+    """What most listings in a category cost per day. Empty until there are enough to compare."""
+    prices = sorted(row.daily_price for row in Equipment.listed().filter(
+        Equipment.category == request.args.get('category')).with_entities(Equipment.daily_price))
+    if len(prices) < 5:
+        return jsonify({}), 200
+    return jsonify({'low': prices[len(prices) // 4], 'high': prices[len(prices) * 3 // 4], 'count': len(prices)}), 200
+
+
 @equipment_bp.route('/equipment', methods=['POST'])
 @jwt_required()
 def create_equipment():
@@ -283,7 +307,7 @@ def create_equipment():
     
     # Handle image URLs (support both single and multiple)
     import json
-    problem = name_problem(data['name']) or location_problem(data)
+    problem = name_problem(data['name']) or location_problem(data) or price_problem(data)
     if problem:
         return jsonify({'error': problem}), 400
     image_urls = data.get('image_urls', [])
@@ -338,7 +362,7 @@ def update_equipment(equipment_id):
         return jsonify({'error': 'You can only update your own equipment'}), 403
     
     data = request.get_json()
-    problem = name_problem(data.get('name')) or location_problem(data)
+    problem = name_problem(data.get('name')) or location_problem(data) or price_problem(data)
     if problem:
         return jsonify({'error': problem}), 400
     

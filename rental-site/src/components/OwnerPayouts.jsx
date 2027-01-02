@@ -51,7 +51,7 @@ export default function OwnerPayouts() {
   if (ready) {
     return (
       <div className="mb-8 rounded-xl border bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-        <p><strong>Payouts are set up.</strong> <span className="text-muted-foreground">We pay you through Stripe the day after each pickup.</span></p>
+        <p><strong>Payouts are set up.</strong> <span className="text-muted-foreground">We pay you through Stripe the day after each return date.</span></p>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => openStripe(payoutsAPI.openDashboard, 'dashboard_url')}>View Payouts on Stripe</Button>
         {error && <p role="alert" className="w-full text-destructive">{error}</p>}
       </div>

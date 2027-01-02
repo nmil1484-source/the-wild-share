@@ -30,7 +30,7 @@ import ReportPage from './components/ReportPage'
 import ReportDialog from './components/ReportDialog'
 import AnswerDialog from './components/AnswerDialog'
 import { ConditionPhotos, ConditionPhotosDialog } from './components/ConditionPhotos'
-import { bookingBadge, CANCELLATION_RULES, dateRange, dateText, feeText, money, phoneText, useRentalFee, WEAR_RULE } from './lib/bookings'
+import { bookingBadge, CANCELLATION_RULES, dateRange, dateText, feeText, money, phoneText, returnText, useRentalFee, WEAR_RULE } from './lib/bookings'
 import { categories } from './lib/categories'
 import { uploadPhotos } from './lib/photos'
 import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
@@ -456,6 +456,16 @@ function App() {
     await loadMyBookings()
   }
 
+  const handleConfirmReturn = async (booking) => {
+    if (!confirm('Did you give this back to the owner? We will record that it was returned today.')) return
+    try {
+      await bookingsAPI.confirmReturn(booking.id)
+    } catch (error) {
+      alert(error.response?.data?.error || 'We could not save this. Please try again.')
+    }
+    await loadMyBookings()
+  }
+
   // Boost purchase handler
   const handleBoostPurchase = async (equipmentId, boostType) => {
     if (!equipmentId) {
@@ -849,7 +859,7 @@ function App() {
                 <div className="flex-1">
                   <h3 className="text-2xl font-bold text-emerald-900 mb-2">Your Money Is Protected</h3>
                   <p className="text-emerald-800 mb-4">
-                    We hold the renter&apos;s money until the day after pickup. If the gear is not as described, report it
+                    We hold the renter&apos;s money until the day after the return date. If something is wrong with the gear, report it
                     before then, and the owner is not paid until we have looked into it.
                   </p>
                   <div className="grid md:grid-cols-3 gap-4 text-sm">
@@ -987,6 +997,7 @@ function App() {
                           {booking.status === 'pending' && (
                             <p className="text-sm">Your card is on hold. You are charged only if the owner accepts.</p>
                           )}
+                          {returnText(booking) && <p className="text-sm"><strong>Return:</strong> {returnText(booking)}</p>}
                           {booking.problem_status && (
                             <p className="text-sm">
                               {booking.problem_status === 'open' ? 'We are looking into the problem you reported.' : 'We finished reviewing the problem you reported.'}
@@ -1028,6 +1039,9 @@ function App() {
                     ))}
                     {booking.renter_photo_stage && (
                       <Button variant="outline" size="sm" onClick={() => setPhotographing({ booking, stage: booking.renter_photo_stage })}>Add {booking.renter_photo_stage === 'pickup' ? 'Pickup' : 'Return'} Photos</Button>
+                    )}
+                    {booking.can_confirm_return && (
+                      <Button size="sm" onClick={() => handleConfirmReturn(booking)}>I Returned It</Button>
                     )}
                     {canReportProblem(booking) && (
                       <Button variant="outline" size="sm" onClick={() => setProblemBooking(booking)}>Report a Problem</Button>
@@ -1385,7 +1399,7 @@ function App() {
                     </div>
                     <div>
                       <h4 className="font-semibold text-lg mb-2">For Owners</h4>
-                      <p>List your equipment, set your prices, and earn money from gear that would otherwise sit unused. You accept or decline each request, and we pay you the day after pickup.</p>
+                      <p>List your equipment, set your prices, and earn money from gear that would otherwise sit unused. You accept or decline each request, and we pay you the day after the return date.</p>
                     </div>
                   </div>
                 </CardContent>

@@ -179,7 +179,7 @@ def backdate(rental, **values):
 def test_price_and_fee_are_shown_before_booking(client, clock, rental):
     r = client.get(f'/api/equipment/{rental.item}/estimate?start_date=2099-04-01&end_date=2099-04-03').get_json()
     assert (r['total_cost'], r['fee_percent'], r['owner_payout'], r['deposit_amount']) == (80, 8, 73.6, 50)
-    assert client.get('/api/rental-fee').get_json() == {'fee_percent': 8, 'boosts_on': False}
+    assert client.get('/api/rental-fee').get_json() == {'fee_percent': 8, 'fee_minimum': 5, 'boosts_on': False}
 
 
 def test_card_is_held_then_charged_when_the_owner_accepts(rental):
@@ -273,11 +273,11 @@ def test_only_one_request_can_be_accepted_for_the_same_dates(rental, signup):
     assert intent_of(rental, second).status == 'canceled'
 
 
-def test_owner_is_paid_once_the_day_after_pickup(rental):
+def test_owner_is_paid_once_the_day_after_the_return_date(rental):
     accept(rental)
-    rental.clock.day = date(2099, 3, 1)
+    rental.clock.day = date(2099, 3, 3)
     assert run_jobs(rental) == 0 and rental.stripe.transfers == []
-    rental.clock.day = date(2099, 3, 2)
+    rental.clock.day = date(2099, 3, 4)
     rental.stripe.fail_transfer = True
     assert run_jobs(rental) == 1 and rental.get()['owner_paid'] is False
     rental.stripe.fail_transfer = False
@@ -287,8 +287,44 @@ def test_owner_is_paid_once_the_day_after_pickup(rental):
     assert rental.get()['status'] == 'confirmed'
 
 
+def test_an_early_return_pays_sooner_only_if_both_sides_confirm(rental):
+    accept(rental)
+    url = f'/api/bookings/{rental.id}/returned'
+    assert rental.call(rental.renter, 'POST', url)[0] == 400  # never picked up
+    rental.clock.day = date(2099, 3, 1)
+    assert pick_up(rental)[0] == 200 and rental.set(rental.owner, 'completed')[0] == 200
+    assert (rental.get()['owner_returned_on'], rental.get()['payout_date']) == ('2099-03-01', '2099-03-04')
+    assert rental.call(rental.owner, 'POST', url)[0] == 404
+    assert rental.call(rental.renter, 'POST', url)[0] == 200
+    assert rental.call(rental.renter, 'POST', url)[0] == 400  # only once
+    assert (rental.get()['renter_returned_on'], rental.get()['payout_date']) == ('2099-03-01', '2099-03-02')
+    assert run_jobs(rental) == 0 and rental.stripe.transfers == []
+    rental.clock.day = date(2099, 3, 2)
+    assert run_jobs(rental) == 0 and rental.stripe.transfers == [7360]
+
+
+def test_a_late_return_does_not_hold_up_the_payout(rental):
+    accept(rental)
+    rental.clock.day = date(2099, 3, 1)
+    assert pick_up(rental)[0] == 200
+    rental.clock.day = date(2099, 3, 4)
+    assert run_jobs(rental) == 0 and rental.stripe.transfers == [7360]
+
+
+@pytest.mark.parametrize('amount, minimum, fee', [(25, 5, 5), (50, 5, 5), (75, 5, 6), (500, 5, 40), (4, 5, 4), (0, 5, 0), (50, 0, 4)])
+def test_service_fee(amount, minimum, fee):
+    from src.rental_payments import fee_for, payout_after_fee
+    assert (fee_for(amount, 8, minimum), payout_after_fee(amount, 8, minimum)) == (fee, amount - fee)
+
+
+def test_prices_must_be_above_the_smallest_fee(rental):
+    for price in (5, 'x', None, 'nan'):
+        assert rental.call(rental.owner, 'PUT', f'/api/equipment/{rental.item}', daily_price=price)[0] == 400
+    assert rental.call(rental.owner, 'PUT', f'/api/equipment/{rental.item}', daily_price=40, weekly_price='')[0] == 200
+
+
 @pytest.mark.parametrize('day, refunds, payout', [
-    (date(2099, 2, 27), [8000], []), (date(2099, 2, 28), [4000], [3680]), (date(2099, 3, 1), [], [7360])])
+    (date(2099, 2, 27), [8000], []), (date(2099, 2, 28), [4000], [3500]), (date(2099, 3, 1), [], [7360])])
 def test_renter_cancellation_rules(rental, day, refunds, payout):
     accept(rental)
     rental.clock.day = day
@@ -399,7 +435,7 @@ def test_reported_problem_holds_the_payout(rental):
         assert rental.call(rental.admin, 'POST', decide, refund_amount=bad)[0] in (400, 409)
     assert rental.call(rental.admin, 'POST', decide, refund_amount=30)[0] == 200
     assert run_jobs(rental) == 0
-    assert (rental.stripe.refunds, rental.stripe.transfers) == ([3000], [4600])
+    assert (rental.stripe.refunds, rental.stripe.transfers) == ([3000], [4500])  # the $5 minimum
 
 
 def test_damage_is_charged_only_after_an_admin_approves(rental):

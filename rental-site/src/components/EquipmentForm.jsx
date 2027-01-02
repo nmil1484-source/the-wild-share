@@ -9,8 +9,8 @@ import PlaceInput from './PlaceInput'
 import { AgreementChecks, DocumentText } from './Agreement'
 import { answerTo, useAgreements } from '../lib/agreements'
 import { equipmentAPI } from '../lib/api'
-import { errorText, money } from '../lib/bookings'
-import { categories } from '../lib/categories'
+import { errorText, feeFor, feeText, money } from '../lib/bookings'
+import { categories, categoryName } from '../lib/categories'
 import { uploadPhotos } from '../lib/photos'
 
 const MAX_PHOTOS = 5
@@ -26,6 +26,13 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
   const [checks, setChecks] = useState({})
   const promises = useAgreements().listing // empty while agreements are off
   const previews = useRef([])
+  const [guide, setGuide] = useState({})
+
+  useEffect(() => {
+    let active = true
+    equipmentAPI.getPriceGuide(form.category).then(({ data }) => { if (active) setGuide(data) }).catch(() => { if (active) setGuide({}) })
+    return () => { active = false }
+  }, [form.category])
 
   useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
@@ -135,8 +142,15 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
             {price('weekly_price', 'Per week (optional)')}
             {price('monthly_price', 'Per month (optional)')}
           </div>
+          <p className="text-sm text-muted-foreground">
+            {guide.count
+              ? `Typical ${categoryName(form.category)} listings here are ${money(guide.low)} to ${money(guide.high)} a day.`
+              : 'Not sure what to ask? Try 3% to 5% of what it would cost to replace. For a $600 kayak, that is $18 to $30 a day.'}
+          </p>
           {form.daily_price > 0 && fee !== null && (
-            <p className="text-sm text-muted-foreground">You receive {money(form.daily_price * (1 - fee / 100))} per day after the {fee}% service fee.</p>
+            <p className="text-sm">
+              {[1, 3].map((days) => [days, form.daily_price * days]).map(([days, total]) => `For ${days} ${days === 1 ? 'day' : 'days'} you receive ${money(total - feeFor(total, fee))}`).join('. ')}, after {feeText(fee)}.
+            </p>
           )}
           <div>
             <Label htmlFor="security_deposit">Damage limit ($)</Label>
