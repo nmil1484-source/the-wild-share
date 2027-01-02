@@ -12,6 +12,7 @@ import os
 from datetime import datetime, timedelta
 
 import stripe
+from botocore.exceptions import BotoCoreError, ClientError
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import and_
@@ -19,7 +20,8 @@ from sqlalchemy import and_
 from src.models.user import db, User
 from src.models.equipment import BlockedDay, Equipment
 from src.models.booking import Booking
-from src import agreements
+from src.models.condition_photo import ConditionPhoto
+from src import agreements, photos
 from src import rental_payments as money
 from src.pricing import MAX_RENTAL_DAYS, rental_price
 from src.routes.verification import can_rent_equipment, record_completed_rental
@@ -337,6 +339,9 @@ def update_booking_status(booking_id):
     if old_status not in allowed_from or (who == 'owner' and not is_owner):
         return jsonify({'error': 'This booking cannot be changed that way'}), 400
     
+    if new_status == 'active' and not booking.has_owner_photos('pickup'):
+        return jsonify({'error': 'Add photos of the gear first. They protect you if it comes back damaged.'}), 400
+    
     try:
         if new_status == 'confirmed':
             accept_booking(booking)
@@ -412,16 +417,88 @@ def report_damage(booking_id):
         return jsonify({'error': 'You can report damage once the renter has picked up the equipment'}), 400
     if today() > booking.due_back + timedelta(days=money.DAMAGE_REPORT_DAYS):
         return jsonify({'error': f'Damage must be reported within {money.DAMAGE_REPORT_DAYS} days of the return date'}), 400
+    if not booking.has_owner_photos('return') and not booking.is_missing:
+        return jsonify({'error': 'Add photos that show the damage first'}), 400
     if booking.damage_status:
         return jsonify({'error': 'You already reported damage on this rental'}), 400
     if not (math.isfinite(amount) and 1 <= amount <= booking.deposit_amount):
         return jsonify({'error': f'Enter an amount from $1 up to the ${booking.deposit_amount:.2f} damage limit'}), 400
     
     booking.damage_amount, booking.damage_note, booking.damage_status = amount, note[:2000], 'requested'
+    booking.damage_reported_at = datetime.utcnow()
     db.session.commit()
     send_booking_email(booking, 'damage_reported')
     send_booking_email(booking, 'damage_reported_admin')
     return jsonify({'message': 'Damage reported', 'booking': booking.to_dict()}), 200
+
+
+def photo_problem(booking, user_id, stage):
+    """Why this person can't add photos for this stage now, or None"""
+    is_owner = user_id != booking.renter_id
+    if stage == 'pickup':
+        # The owner's must be from before the gear left. The renter may notice something a bit later.
+        if booking.status not in (('confirmed',) if is_owner else ('confirmed', 'active')):
+            return 'Pickup photos can no longer be added to this rental'
+        if today() < booking.start_date - timedelta(days=1):
+            return 'You can add pickup photos from the day before pickup'
+    elif stage == 'return':
+        if booking.status not in ('active', 'completed'):
+            return 'You can add return photos once the gear has been picked up'
+        answering = not is_owner and 'requested' in (booking.damage_status, booking.late_status)
+        if today() > booking.due_back + timedelta(days=money.DAMAGE_REPORT_DAYS) and not answering:
+            return 'Return photos can no longer be added to this rental'
+    else:
+        return 'Choose pickup or return'
+    return None
+
+
+@bookings_bp.route('/bookings/<int:booking_id>/photos', methods=['POST'])
+@jwt_required()
+def add_condition_photos(booking_id):
+    """Photos of the gear, as files called "files" with a `stage` of pickup or return. They can't be taken back."""
+    user_id = int(get_jwt_identity())
+    booking = db.session.get(Booking, booking_id, with_for_update=True)
+    if not booking or user_id not in (booking.renter_id, booking.equipment.owner_id):
+        return jsonify({'error': 'Booking not found'}), 404
+    
+    stage, files = request.form.get('stage'), request.files.getlist('files')
+    problem = photo_problem(booking, user_id, stage)
+    if problem:
+        return jsonify({'error': problem}), 400
+    if not files:
+        return jsonify({'error': 'Choose at least one photo'}), 400
+    have = sum(photo.stage == stage and photo.user_id == user_id for photo in booking.condition_photos)
+    if have + len(files) > ConditionPhoto.PER_PERSON:
+        return jsonify({'error': f'You can add up to {ConditionPhoto.PER_PERSON} photos each time. You have {have} already.'}), 400
+    try:
+        ConditionPhoto.add(booking, user_id, stage, [file.read() for file in files])
+    except photos.BadPhoto as e:
+        return jsonify({'error': str(e)}), 400
+    except (BotoCoreError, ClientError) as e:
+        db.session.rollback()
+        print(f'Photo storage failed: {e}')
+        return jsonify({'error': 'We could not save your photos. Please try again.'}), 502
+    db.session.commit()
+    return jsonify({'message': 'Photos added', 'booking': booking.to_dict()}), 201
+
+
+@bookings_bp.route('/bookings/<int:booking_id>/answer', methods=['POST'])
+@jwt_required()
+def answer_report(booking_id):
+    """A renter gives their side of a `kind` report, damage or late, once"""
+    booking = db.session.get(Booking, booking_id, with_for_update=True)
+    if not booking or booking.renter_id != int(get_jwt_identity()):
+        return jsonify({'error': 'Booking not found'}), 404
+    data = request.get_json()
+    kind, note = data.get('kind'), str(data.get('note') or '').strip()
+    if kind not in ('damage', 'late') or getattr(booking, f'{kind}_status') != 'requested' or getattr(booking, f'{kind}_answer'):
+        return jsonify({'error': 'There is no report waiting for your answer'}), 400
+    if not note:
+        return jsonify({'error': 'Tell us your side'}), 400
+    setattr(booking, f'{kind}_answer', note[:2000])
+    db.session.commit()
+    send_booking_email(booking, f'{kind}_answered_admin')
+    return jsonify({'message': 'Answer sent', 'booking': booking.to_dict()}), 200
 
 
 @bookings_bp.route('/bookings/<int:booking_id>/extend', methods=['POST'])
@@ -488,6 +565,7 @@ def report_late(booking_id):
     booking.late_amount = round(booking.late_days * booking.late_daily_fee, 2)
     booking.late_note = f"{what} {str(data.get('note') or '').strip()[:2000]}".strip()
     booking.late_status = 'requested'
+    booking.late_reported_at = datetime.utcnow()
     db.session.commit()
     send_booking_email(booking, 'late_reported')
     send_booking_email(booking, 'late_reported_admin')

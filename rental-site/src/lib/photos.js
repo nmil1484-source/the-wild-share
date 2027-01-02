@@ -1,4 +1,4 @@
-import { uploadAPI } from './api'
+import { bookingsAPI, uploadAPI } from './api'
 
 const MAX_SIDE = 1600 // pixels, plenty for the full-size viewer
 
@@ -22,4 +22,12 @@ export async function uploadPhotos(files) {
   for (const file of files) form.append('files', await shrink(file))
   const { data } = await uploadAPI.images(form)
   return data.image_urls
+}
+
+/** Photos of the gear at pickup or return. The server stamps the time, and they can't be changed. */
+export async function addConditionPhotos(bookingId, stage, files) {
+  const form = new FormData()
+  form.append('stage', stage)
+  for (const file of files) form.append('files', await shrink(file))
+  await bookingsAPI.addPhotos(bookingId, form)
 }

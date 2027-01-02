@@ -1,4 +1,5 @@
 """A whole rental with a stand-in for Stripe that remembers the money it was asked to move"""
+import io
 import os
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
@@ -79,7 +80,7 @@ def clock(monkeypatch):
 
 
 @pytest.fixture
-def rental(app, clock, client, signup, monkeypatch):
+def rental(app, clock, client, signup, monkeypatch, tmp_path):
     """$80 for two days from March 1, with a $50 deposit"""
     from src.routes import bookings
     from src.models.agreement import Agreement
@@ -96,6 +97,7 @@ def rental(app, clock, client, signup, monkeypatch):
     emails = []
     monkeypatch.setattr(bookings, 'send_booking_email', lambda booking, event: emails.append(event))
     fake = FakeStripe(monkeypatch)
+    monkeypatch.setattr('src.photos.FOLDER', str(tmp_path))
     owner, renter, admin = signup('owner'), signup('renter'), signup('admin')
     update_user(app, owner.id, stripe_account_id='acct_test', stripe_onboarding_complete=True)
     update_user(app, admin.id, is_admin=True)
@@ -114,7 +116,7 @@ def rental(app, clock, client, signup, monkeypatch):
         return body['booking']['id']
 
     first = request()
-    r = SimpleNamespace(stripe=fake, clock=clock, emails=emails, app=app, owner=owner, renter=renter, admin=admin,
+    r = SimpleNamespace(stripe=fake, clock=clock, client=client, emails=emails, app=app, owner=owner, renter=renter, admin=admin,
                         item=item, id=first, call=call, request=request)
     r.pay = lambda who=renter, id=first: call(who, 'POST', f'/api/bookings/{id}/payment')
     r.get = lambda who=renter, id=first: call(who, 'GET', f'/api/bookings/{id}')[1]
@@ -135,6 +137,21 @@ def hold(rental, who=None, booking_id=None):
     intent_of(rental, booking_id).status = 'requires_capture'
     code, body = rental.pay(who, booking_id)
     assert (code, body['booking']['status']) == (200, 'pending')
+
+
+def add_photos(rental, who, stage, count=1, id=None):
+    files = [(io.BytesIO(b'\xff\xd8\xff photo'), 'p.jpg') for _ in range(count)]
+    r = rental.client.post(f'/api/bookings/{id or rental.id}/photos', headers=who.headers, data={'stage': stage, 'files': files})
+    return r.status_code, r.get_json()
+
+
+def pick_up(rental):
+    assert add_photos(rental, rental.owner, 'pickup')[0] == 201
+    return rental.set(rental.owner, 'active')
+
+
+def answer(rental, kind):
+    assert rental.call(rental.renter, 'POST', f'/api/bookings/{rental.id}/answer', kind=kind, note='It was not me')[0] == 200
 
 
 def accept(rental):
@@ -314,7 +331,7 @@ def test_people_are_reminded_once_before_pickup_and_return(rental, monkeypatch):
     working[0] = True
     assert reminders((2, 28)) == (pickup, 0)
     assert reminders((2, 28)) == ([], 0) and reminders((3, 1)) == ([], 0)
-    assert rental.set(rental.owner, 'active')[0] == 200
+    assert pick_up(rental)[0] == 200
     assert reminders((3, 2)) == (back, 0) and reminders((3, 3)) == ([], 0)
     rental.clock.day = date(2099, 3, 4)
     run_jobs(rental)
@@ -365,10 +382,17 @@ def test_damage_is_charged_only_after_an_admin_approves(rental):
     intent_of(rental, rental.id).payment_method = 'pm_1'
     url, decide = f'/api/bookings/{rental.id}/damage', f'/api/admin/bookings/{rental.id}/damage'
     assert rental.call(rental.owner, 'POST', url, note='Bent', amount=20)[0] == 400  # not picked up
-    rental.set(rental.owner, 'active')
+    rental.clock.day = date(2099, 3, 1)
+    assert pick_up(rental)[0] == 200
+    assert rental.call(rental.owner, 'POST', url, note='Bent', amount=20)[0] == 400  # no photos of it
+    assert add_photos(rental, rental.owner, 'return')[0] == 201
     for bad in (0, 51, 'nan', None):
         assert rental.call(rental.owner, 'POST', url, note='Bent', amount=bad)[0] == 400
     assert rental.call(rental.owner, 'POST', url, note='Bent', amount=20)[0] == 200
+    assert rental.call(rental.admin, 'POST', decide, approve=True)[0] == 400  # the renter may answer first
+    assert rental.call(rental.owner, 'POST', f'/api/bookings/{rental.id}/answer', kind='damage', note='x')[0] == 404
+    answer(rental, 'damage')
+    assert rental.call(rental.renter, 'POST', f'/api/bookings/{rental.id}/answer', kind='damage', note='More')[0] == 400
     assert len(rental.stripe.intents) == 1
     assert rental.call(rental.owner, 'POST', decide, approve=True)[0] == 403
     rental.stripe.decline = True
@@ -388,7 +412,7 @@ def test_late_fee_is_charged_only_after_an_admin_approves(rental):
     url, decide = f'/api/bookings/{rental.id}/late', f'/api/admin/bookings/{rental.id}/late'
     rental.clock.day = date(2099, 3, 5)  # due back March 3
     assert rental.call(rental.owner, 'POST', url, returned_on='2099-03-05')[0] == 400  # never picked up
-    rental.set(rental.owner, 'active')
+    pick_up(rental)
     assert rental.get()['can_report_late'] is True
     for bad in ('2099-03-03', '2099-03-06', 'soon', None):
         assert rental.call(rental.owner, 'POST', url, returned_on=bad, note='x')[0] == 400
@@ -396,6 +420,8 @@ def test_late_fee_is_charged_only_after_an_admin_approves(rental):
     code, body = rental.call(rental.owner, 'POST', url, returned_on='2099-03-05')
     assert (code, body['booking']['late_days'], body['booking']['late_amount']) == (200, 2, 120)
     assert rental.call(rental.owner, 'POST', url, returned_on='2099-03-05')[0] == 400
+    assert rental.call(rental.admin, 'POST', decide, approve=True)[0] == 400
+    backdate(rental, late_reported_at=datetime.utcnow() - timedelta(days=2))  # no answer in two days
     assert len(rental.stripe.intents) == 1 and rental.call(rental.owner, 'POST', decide, approve=True)[0] == 403
     assert rental.call(rental.admin, 'POST', decide, approve=True)[0] == 200
     assert sorted(i.amount for i in rental.stripe.intents.values()) == [8000, 12000]
@@ -404,12 +430,14 @@ def test_late_fee_is_charged_only_after_an_admin_approves(rental):
 
 def test_gear_that_never_comes_back_is_capped_at_three_days(rental):
     accept(rental)
-    rental.set(rental.owner, 'active')
+    rental.clock.day = date(2099, 3, 1)
+    pick_up(rental)
     url = f'/api/bookings/{rental.id}/late'
     rental.clock.day = date(2099, 3, 5)
     assert rental.call(rental.owner, 'POST', url, note='No answer')[0] == 400  # two days
     rental.clock.day = date(2099, 3, 12)
     booking = rental.call(rental.owner, 'POST', url, note='No answer')[1]['booking']
+    assert booking['is_missing']
     assert (booking['late_days'], booking['late_amount']) == (3, 180)
     assert rental.call(rental.admin, 'POST', f'/api/admin/bookings/{rental.id}/late', approve=False)[0] == 200
     assert rental.get()['late_status'] == 'rejected' and rental.stripe.transfers == []
@@ -418,7 +446,8 @@ def test_gear_that_never_comes_back_is_capped_at_three_days(rental):
 
 def test_an_owner_can_agree_to_a_later_return(rental):
     accept(rental)
-    rental.set(rental.owner, 'active')
+    rental.clock.day = date(2099, 3, 1)
+    pick_up(rental)
     url, late = f'/api/bookings/{rental.id}/extend', f'/api/bookings/{rental.id}/late'
     rental.clock.day = date(2099, 3, 4)
     for bad in ('2099-03-03', 'soon', None, '2199-01-01'):
@@ -435,10 +464,32 @@ def test_an_owner_can_agree_to_a_later_return(rental):
 
 def test_bookings_from_before_late_fees_have_none(rental):
     accept(rental)
-    rental.set(rental.owner, 'active')
+    rental.clock.day = date(2099, 3, 1)
+    pick_up(rental)
     backdate(rental, late_daily_fee=None)
     rental.clock.day = date(2099, 3, 5)
     assert rental.call(rental.owner, 'POST', f'/api/bookings/{rental.id}/late', returned_on='2099-03-05')[0] == 400
+
+
+def test_condition_photos_are_needed_and_locked(rental):
+    accept(rental)
+    assert add_photos(rental, rental.owner, 'pickup')[0] == 400  # too early
+    rental.clock.day = date(2099, 2, 28)
+    assert rental.get()['renter_photo_stage'] == 'pickup'
+    assert rental.set(rental.owner, 'active')[0] == 400
+    assert add_photos(rental, rental.renter, 'pickup')[0] == 201
+    assert rental.set(rental.owner, 'active')[0] == 400  # the owner's own are needed
+    assert add_photos(rental, rental.admin, 'pickup')[0] == 404 and add_photos(rental, rental.owner, 'return')[0] == 400
+    assert add_photos(rental, rental.owner, 'pickup', 2)[0] == 201 and add_photos(rental, rental.owner, 'pickup', 9)[0] == 400
+    assert rental.set(rental.owner, 'active')[0] == 200
+    assert add_photos(rental, rental.owner, 'pickup')[0] == 400 and add_photos(rental, rental.renter, 'pickup')[0] == 201
+    photos = rental.get()['condition_photos']
+    assert [(p['by'], p['stage']) for p in photos] == [('renter', 'pickup'), ('owner', 'pickup'), ('owner', 'pickup'), ('renter', 'pickup')]
+
+    # Using one somewhere else and dropping it there does not delete it
+    for url in (photos[1]['url'], ''):
+        assert rental.call(rental.owner, 'PUT', '/api/auth/profile', profile_image_url=url)[0] == 200
+    assert rental.client.get(photos[1]['url']).data == b'\xff\xd8\xff photo'
 
 
 def test_reviews_need_a_paid_finished_rental(rental):

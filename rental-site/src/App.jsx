@@ -26,7 +26,9 @@ import ListingPage from './components/ListingPage'
 import { Stars } from './components/Stars'
 import ReportPage from './components/ReportPage'
 import ReportDialog from './components/ReportDialog'
-import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, dateRange, money, useRentalFee } from './lib/bookings'
+import AnswerDialog from './components/AnswerDialog'
+import { ConditionPhotos, ConditionPhotosDialog } from './components/ConditionPhotos'
+import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, dateRange, money, useRentalFee, WEAR_RULE } from './lib/bookings'
 import { categories } from './lib/categories'
 import { uploadPhotos } from './lib/photos'
 import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
@@ -102,6 +104,8 @@ function App() {
   const [startConversation, setStartConversation] = useState(null)
   const [unpaidBooking, setUnpaidBooking] = useState(null)
   const [flagged, setFlagged] = useState(null) // what is being reported, see FlagDialog
+  const [answering, setAnswering] = useState(null) // { booking, kind }
+  const [photographing, setPhotographing] = useState(null) // { booking, stage }
   const [problemBooking, setProblemBooking] = useState(null)
   const fee = useRentalFee()
   const askToSignIn = useCallback(() => setShowAuthDialog(true), [])
@@ -974,6 +978,7 @@ function App() {
                               <strong>Late return:</strong> {money(booking.late_amount)}, {booking.late_status === 'charged' ? 'charged to your card' : 'under review, not charged'}. {booking.late_note}
                             </p>
                           )}
+                          <ConditionPhotos booking={booking} />
                           {booking.renter_review && (
                             <p className="text-sm flex flex-wrap items-center gap-2">
                               <strong>{booking.renter_review.reviewer_name} reviewed you:</strong> <Stars value={booking.renter_review.rating} /> {booking.renter_review.text}
@@ -993,6 +998,12 @@ function App() {
                     <Button variant="outline" size="sm" onClick={() => openConversation(booking.equipment, booking.owner)}>Message Owner</Button>
                     {agreements.rental && booking.status !== 'unpaid' && (
                       <Button variant="outline" size="sm" onClick={() => setSignedBooking(booking)}>Agreements</Button>
+                    )}
+                    {['damage', 'late'].map((kind) => booking[`${kind}_status`] === 'requested' && !booking[`${kind}_answer`] && (
+                      <Button key={kind} size="sm" onClick={() => setAnswering({ booking, kind })}>Answer {kind === 'damage' ? 'Damage' : 'Late'} Report</Button>
+                    ))}
+                    {booking.renter_photo_stage && (
+                      <Button variant="outline" size="sm" onClick={() => setPhotographing({ booking, stage: booking.renter_photo_stage })}>Add {booking.renter_photo_stage === 'pickup' ? 'Pickup' : 'Return'} Photos</Button>
                     )}
                     {canReportProblem(booking) && (
                       <Button variant="outline" size="sm" onClick={() => setProblemBooking(booking)}>Report a Problem</Button>
@@ -1515,8 +1526,16 @@ function App() {
                     <p className="text-muted-foreground">Nothing is charged when the equipment comes back in its original condition (normal wear and tear excepted).</p>
                   </div>
                   <div>
+                    <h4 className="font-semibold">Wear and Damage</h4>
+                    <p className="text-muted-foreground">{WEAR_RULE}</p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold">Condition Photos</h4>
+                    <p className="text-muted-foreground">Owners must add photos before the equipment leaves, and photos of the damage before they can report it. Renters can add their own at pickup and return. Each photo is stamped with the time, both sides see it, and nobody can change or delete it.</p>
+                  </div>
+                  <div>
                     <h4 className="font-semibold">Deductions</h4>
-                    <p className="text-muted-foreground">Owners can report damage within 14 days of the return date. The Wild Share reviews each report, hears from both sides, and charges only what it approves.</p>
+                    <p className="text-muted-foreground">Owners can report damage within 14 days of the return date. The renter then has 2 days to give their side. The Wild Share reviews the photos and both sides, and charges only what it approves.</p>
                   </div>
                 </CardContent>
               </Card>
@@ -1724,6 +1743,10 @@ function App() {
       {flagged && <FlagDialog target={flagged} onClose={() => setFlagged(null)} />}
 
       {/* Booking Dialog */}
+      {answering && <AnswerDialog {...answering} onClose={() => setAnswering(null)} onSent={() => { setAnswering(null); loadMyBookings() }} />}
+      {photographing && (
+        <ConditionPhotosDialog {...photographing} role="renter" onClose={() => setPhotographing(null)} onDone={() => { setPhotographing(null); loadMyBookings() }} />
+      )}
       {problemBooking && (
         <ReportDialog
           booking={problemBooking}

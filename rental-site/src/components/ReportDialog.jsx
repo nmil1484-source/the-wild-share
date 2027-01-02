@@ -5,7 +5,9 @@ import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { bookingsAPI } from '../lib/api'
-import { errorText, money } from '../lib/bookings'
+import { addConditionPhotos } from '../lib/photos'
+import { WEAR_RULE, errorText, money } from '../lib/bookings'
+import { PhotoPicker } from './ConditionPhotos'
 
 /** A renter reports a problem, or an owner reports damage (kind="damage") or a late return (kind="late") */
 export default function ReportDialog({ booking, kind, onClose, onSent }) {
@@ -15,14 +17,22 @@ export default function ReportDialog({ booking, kind, onClose, onSent }) {
   const [stillOut, setStillOut] = useState(false)
   const [note, setNote] = useState('')
   const [amount, setAmount] = useState('')
+  const [files, setFiles] = useState([])
+  // Gear that never came back can't be photographed
+  const needsPhotos = isDamage && !booking.is_missing && !booking.condition_photos.some(({ stage, by }) => stage === 'return' && by === 'owner')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (needsPhotos && files.length === 0) {
+      setError('Add photos that show the damage.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
+      if (files.length) await addConditionPhotos(booking.id, 'return', files)
       if (isLate) await bookingsAPI.reportLate(booking.id, { note, returned_on: stillOut ? null : returnedOn })
       else await (isDamage ? bookingsAPI.reportDamage(booking.id, { note, amount }) : bookingsAPI.reportProblem(booking.id, { note }))
       onSent()
@@ -34,7 +44,7 @@ export default function ReportDialog({ booking, kind, onClose, onSent }) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isLate ? 'Report a Late Return' : isDamage ? 'Report Damage' : 'Report a Problem'}</DialogTitle>
           <DialogDescription>
@@ -62,11 +72,15 @@ export default function ReportDialog({ booking, kind, onClose, onSent }) {
             <Textarea id="report_note" required={!isLate} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           {isDamage && (
+            <>
+            <p className="text-xs text-muted-foreground">{WEAR_RULE}</p>
+            <PhotoPicker id="damage_photos" label={needsPhotos ? 'Photos of the damage' : 'More photos (optional)'} files={files} onChange={setFiles} />
             <div>
-              <Label htmlFor="report_amount">Repair or replacement cost ($)</Label>
+              <Label htmlFor="report_amount">Repair cost, or what it was worth used ($)</Label>
               <Input id="report_amount" type="number" required min="1" max={booking.deposit_amount} step="0.01"
                 value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
+            </>
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex gap-3">

@@ -6,6 +6,7 @@ import { bookingsAPI } from '../lib/api'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog.jsx'
 import { useAgreements } from '../lib/agreements'
 import { BookingAgreements, SignedAgreementsDialog } from './Agreement'
+import { ConditionPhotos, ConditionPhotosDialog } from './ConditionPhotos'
 import ExtendDialog from './ExtendDialog'
 import ReportDialog from './ReportDialog'
 import { RenterReviewsDialog, ReviewRenterDialog } from './RenterReviews'
@@ -46,6 +47,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [reporting, setReporting] = useState(null) // { booking, kind }
+  const [photographing, setPhotographing] = useState(null) // { booking, stage, action }
   const [extending, setExtending] = useState(null)
   const [accepting, setAccepting] = useState(null)
   const [signed, setSigned] = useState(null)
@@ -56,6 +58,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
   const update = async (booking, action) => {
     if (action.confirm && !confirm(action.confirm)) return
     setAccepting(null)
+    setPhotographing(null)
     setBusy(true)
     setError(null)
     try {
@@ -65,6 +68,14 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
     }
     await onChange()
     setBusy(false)
+  }
+
+  // Accepting may need signatures, and pickup and return ask for photos first
+  const start = (booking, action) => {
+    if (action.status === 'confirmed' && hasAgreements) setAccepting(booking)
+    else if (action.status === 'active') setPhotographing({ booking, stage: 'pickup', action })
+    else if (action.status === 'completed') setPhotographing({ booking, stage: 'return', action })
+    else update(booking, action)
   }
 
   const card = (booking) => (
@@ -94,13 +105,16 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             {booking.problem_status === 'open' && <p className="text-amber-700">The renter reported a problem, so your payout is on hold: {booking.problem_note}</p>}
             {booking.renter_review && <p className="flex flex-wrap items-center gap-2"><strong>Your review:</strong> <Stars value={booking.renter_review.rating} /> {booking.renter_review.text}</p>}
             {booking.damage_status && <p><strong>Damage report:</strong> {money(booking.damage_amount)}, {REPORT_STATUS[booking.damage_status]}</p>}
+            {booking.damage_answer && <p className="break-words"><strong>The renter says:</strong> {booking.damage_answer}</p>}
             {booking.late_status && <p><strong>Late return:</strong> {booking.late_days} {booking.late_days === 1 ? 'day' : 'days'}, {money(booking.late_amount)}, {REPORT_STATUS[booking.late_status]}</p>}
+            {booking.late_answer && <p className="break-words"><strong>The renter says:</strong> {booking.late_answer}</p>}
             {booking.status === 'active' && booking.can_report_late && <p className="text-amber-700">This was due back on {booking.due_back}. If you have it, press &quot;Mark as Returned&quot;. If not, message the renter.</p>}
+            <ConditionPhotos booking={booking} />
           </CardContent>
           <CardFooter className="flex gap-2 flex-wrap">
             {(ACTIONS[booking.status] || []).map((action) => (
               <Button key={action.status} size="sm" variant={action.variant} disabled={busy} 
-                onClick={() => (hasAgreements && action.status === 'confirmed' ? setAccepting(booking) : update(booking, action))}>
+                onClick={() => start(booking, action)}>
                 {action.label}
               </Button>
             ))}
@@ -155,6 +169,11 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             </BookingAgreements>
           </DialogContent>
         </Dialog>
+      )}
+      {photographing && (
+        <ConditionPhotosDialog {...photographing} role="owner" submit={photographing.action.label}
+          skip={photographing.stage === 'return' ? { label: 'Everything Is Fine, Skip Photos', run: () => update(photographing.booking, photographing.action) } : undefined}
+          onClose={() => setPhotographing(null)} onDone={() => update(photographing.booking, photographing.action)} />
       )}
       {extending && <ExtendDialog booking={extending} onClose={() => setExtending(null)} onSent={() => { setExtending(null); onChange() }} />}
       {reporting && (

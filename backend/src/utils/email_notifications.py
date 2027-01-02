@@ -68,18 +68,20 @@ BOOKING_EMAILS = {
         'The owner cancelled this booking. Any payment is refunded in full to your card, usually within 5 to 10 business days.'),
     'pickup_soon_owner': (
         'owner', 'Your Gear Is Being Picked Up Soon',
-        'This rental is about to start. Agree on a time with the renter, check the gear, and take photos before you hand it over. '
-        'Then press "Mark as Picked Up" under My Equipment.'),
+        'This rental is about to start. Agree on a time with the renter, and check the gear. When they arrive, press "Mark as Picked Up" '
+        'under My Equipment and add photos before you hand it over. Without them you cannot claim damage later.'),
     'pickup_soon_renter': (
         'renter', 'Your Pickup Is Coming Up',
-        'This rental is about to start. Agree on a time with the owner, and look the gear over together before you take it.'),
+        'This rental is about to start. Agree on a time with the owner, and look the gear over together before you take it. '
+        'Add your own photos under My Bookings. They show what it looked like when you got it.'),
     'return_soon_owner': (
         'owner', 'Your Gear Is Due Back Soon',
-        'Agree on a return time with the renter. Check the gear and take photos when it comes back, then press "Mark as Returned" '
-        'under My Equipment. If something is damaged, you have 14 days to report it.'),
+        'Agree on a return time with the renter. When it is back, check it, press "Mark as Returned" under My Equipment '
+        'and add photos. If something is damaged, you have 14 days to report it.'),
     'return_soon_renter': (
         'renter', 'Your Return Is Coming Up',
-        'This rental is about to end. Agree on a time with the owner, and bring the gear back clean and complete.'),
+        'This rental is about to end. Agree on a time with the owner, and bring the gear back clean and complete. '
+        'Add photos under My Bookings when you hand it over.'),
     'extended': ('renter', 'You Have More Time', 'The owner agreed to a later return date. There is no charge for the extra time.'),
     'overdue_owner': (
         'owner', 'Your Gear Was Due Back',
@@ -91,7 +93,9 @@ BOOKING_EMAILS = {
         'If you already returned it, ask the owner to mark it as returned.'),
     'late_reported': (
         'renter', 'The Owner Reported a Late Return',
-        'You have not been charged. We review every report first. Reply to our support address with your side of the story.'),
+        'You have not been charged. Open My Bookings within 2 days to give us your side and add photos of your own. We look at both before deciding.'),
+    'late_answered_admin': ('admin', 'Renter Answered a Late Report', 'The renter gave their side. Open the admin bookings page to decide.'),
+    'damage_answered_admin': ('admin', 'Renter Answered a Damage Report', 'The renter gave their side. Open the admin bookings page to decide.'),
     'late_reported_admin': ('admin', 'Late Return Reported', 'An owner asked for a late fee. Open the admin bookings page to decide.'),
     'late_charged': ('renter', 'Late Fee', 'We reviewed the report and charged your saved card for the amount below.'),
     'late_charged_owner': ('owner', 'Late Fee Approved', 'We charged the renter and sent you your share.'),
@@ -106,7 +110,7 @@ BOOKING_EMAILS = {
     'problem_resolved_owner': ('owner', 'The Renter Report Was Reviewed', 'We finished looking into the problem the renter reported.'),
     'damage_reported': (
         'renter', 'The Owner Reported Damage',
-        'You have not been charged. We review every report first. Reply to our support address with your side of the story.'),
+        'You have not been charged. Open My Bookings within 2 days to give us your side and add photos of your own. We look at both before deciding.'),
     'damage_reported_admin': ('admin', 'Damage Reported', 'An owner reported damage. Open the admin bookings page to decide.'),
     'damage_charged': ('renter', 'Damage Charge', 'We reviewed the damage report and charged your saved card for the amount below.'),
     'damage_charged_owner': ('owner', 'Damage Report Approved', 'We approved your damage report and sent you the amount below.'),
