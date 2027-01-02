@@ -6,6 +6,24 @@ import { Rating } from './Stars'
 import { categoryName } from '../lib/categories'
 import { listingPath, openHere, profilePath, visit } from '../lib/navigation'
 
+/** Gray shapes where cards will be, so the page doesn't jump when they arrive */
+export function LoadingCards({ count = 6 }) {
+  return (
+    <div role="status" aria-label="Loading listings" className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="animate-pulse overflow-hidden rounded-xl border bg-white">
+          <div className="aspect-[4/3] bg-slate-200" />
+          <div className="space-y-3 p-6">
+            <div className="h-5 w-2/3 rounded bg-slate-200" />
+            <div className="h-4 w-full rounded bg-slate-200" />
+            <div className="h-5 w-1/4 rounded bg-slate-200" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** One listing in a grid. The whole card opens its page, with `dates` already chosen if given. */
 export default function EquipmentCard({ item, dates, onOpen }) {
   return (

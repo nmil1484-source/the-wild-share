@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button.jsx'
 import { Badge } from '@/components/ui/badge.jsx'
 import { Calendar } from '@/components/ui/calendar.jsx'
 import { Card, CardContent } from '@/components/ui/card.jsx'
-import { ChevronLeft, Flag, Shield, Share2, User } from 'lucide-react'
+import { Check, ChevronLeft, Flag, Shield, Share2, User } from 'lucide-react'
 import PhotoGallery from './PhotoGallery'
 import { PriceSummary } from './BookingRequestDialog'
 import Reviews from './Reviews'
@@ -14,7 +14,7 @@ import EquipmentCard from './EquipmentCard'
 import RentalTermsNote from './RentalTermsNote'
 import { bookingsAPI, equipmentAPI, reviewsAPI, usersAPI } from '../lib/api'
 import { CANCELLATION_RULES, errorText, lateFeeText, money } from '../lib/bookings'
-import { categoryName } from '../lib/categories'
+import { categoryName, CONDITIONS } from '../lib/categories'
 import { listingPath, openHere, profilePath } from '../lib/navigation'
 
 const iso = (day) => format(day, 'yyyy-MM-dd')
@@ -67,6 +67,10 @@ function BookingBox({ item, blockedDates, signedIn, onRequest, onMessage }) {
             excludeDisabled
             disabled={[{ before: new Date() }, ...blockedDates.map(parseISO)]}
           />
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-emerald-600" />Your dates</span>
+            <span><span className="line-through">12</span> Not available</span>
+          </div>
           {range?.from && <button className="text-sm underline" onClick={() => setRange(undefined)}>Clear dates</button>}
           {estimate && <PriceSummary price={estimate} />}
           {estimate && !estimate.available && <p role="alert" className="text-sm text-destructive">This item is not available for some of these dates.</p>}
@@ -268,6 +272,7 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
   if (!item) return <div>{back}<p className="text-center py-12 text-muted-foreground">Loading...</p></div>
 
   const isOwner = dates.blocked_by_owner && item.owner_id === userId
+  const included = (item.whats_included || '').split('\n').map((line) => line.trim()).filter(Boolean)
   const prices = [['Day', item.daily_price], ['Week', item.weekly_price], ['Month', item.monthly_price]].filter(([, price]) => price)
 
   return (
@@ -298,7 +303,16 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
             <h3 className="text-xl font-semibold mb-2">About this item</h3>
             <p className="whitespace-pre-line break-words">{item.description}</p>
             {item.capacity_spec && <p className="mt-3 break-words"><strong>Specs:</strong> {item.capacity_spec}</p>}
+            {CONDITIONS[item.condition] && <p className="mt-3"><strong>Condition:</strong> {CONDITIONS[item.condition].join(', ')}.</p>}
           </section>
+          {included.length > 0 && (
+            <section className="border-t pt-8">
+              <h3 className="text-xl font-semibold mb-3">What&apos;s included</h3>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {included.map((thing, index) => <li key={index} className="flex gap-2 min-w-0"><Check className="h-5 w-5 shrink-0 text-emerald-600" /><span className="min-w-0 break-words">{thing}</span></li>)}
+              </ul>
+            </section>
+          )}
           {item.owner && <section className="border-t pt-8"><OwnerCard owner={item.owner} onOpen={onOpenProfile} /></section>}
           <section className="border-t pt-8">
             <h3 className="text-xl font-semibold mb-4">Reviews</h3>
@@ -325,9 +339,6 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
               <div className="mt-2"><RentalTermsNote /></div>
             </div>
           </section>
-          {!isOwner && (
-            <button className="flex items-center gap-1 text-sm text-muted-foreground underline" onClick={() => onReport({ equipment_id: item.id, name: item.name })}><Flag className="h-4 w-4" />Report this listing</button>
-          )}
         </div>
 
         <aside ref={booking} className="order-1 lg:order-2 scroll-mt-4">

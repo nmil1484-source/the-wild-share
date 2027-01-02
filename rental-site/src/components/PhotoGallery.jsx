@@ -35,6 +35,18 @@ function Viewer({ photos, name, index, setIndex }) {
   )
 }
 
+/** Shimmers until the photo is there, and says so if it can't load */
+function Photo({ src, alt }) {
+  const [state, setState] = useState('loading')
+  if (state === 'failed') return <span className="flex h-full items-center justify-center p-4 text-sm text-slate-600">This photo did not load</span>
+  return (
+    <span className={`block h-full ${state === 'loading' ? 'animate-pulse bg-slate-300' : ''}`}>
+      <img src={src} alt={alt} onLoad={() => setState('shown')} onError={() => setState('failed')}
+        className={`w-full h-full object-cover hover:opacity-90 transition-opacity ${state === 'loading' ? 'opacity-0' : ''}`} />
+    </span>
+  )
+}
+
 // Desktop grid of up to five photos, first one large
 const LAYOUTS = {
   1: 'md:grid-cols-1',
@@ -68,7 +80,7 @@ export default function PhotoGallery({ photos, name }) {
         {shown.map((photo, i) => (
           <button key={photo} onClick={() => setIndex(i)} aria-label={`Open photo ${i + 1} of ${photos.length}`}
             className="shrink-0 w-full h-full min-h-0 snap-center bg-slate-200 overflow-hidden">
-            <img src={photo} alt={`${name}, photo ${i + 1}`} className="w-full h-full object-cover hover:opacity-90 transition-opacity" />
+            <Photo src={photo} alt={`${name}, photo ${i + 1}`} />
           </button>
         ))}
       </div>

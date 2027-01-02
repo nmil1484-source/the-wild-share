@@ -9,4 +9,11 @@ export const categories = [
   { id: 'gear', name: 'Gear & Accessories', icon: Backpack }
 ]
 
+// Same keys as Equipment.CONDITIONS on the server
+export const CONDITIONS = {
+  like_new: ['Like new', 'hardly any marks, and everything works'],
+  good: ['Good', 'some signs of use, and everything works'],
+  well_used: ['Well used', 'clear wear, and everything works'],
+}
+
 export const categoryName = (id) => categories.find((category) => category.id === id)?.name
