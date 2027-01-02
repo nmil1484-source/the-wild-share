@@ -177,6 +177,16 @@ def test_card_is_held_then_charged_when_the_owner_accepts(rental):
     assert intent.status == 'succeeded' and rental.get()['paid'] is True
 
 
+def test_owner_sees_how_many_requests_need_an_answer(rental):
+    def waiting(who):
+        return rental.call(who, 'GET', '/api/messages/unread-count')[1]['request_count']
+    assert waiting(rental.owner) == 0  # no card yet
+    hold(rental)
+    assert (waiting(rental.owner), waiting(rental.renter)) == (1, 0)
+    assert rental.set(rental.owner, 'confirmed')[0] == 200
+    assert waiting(rental.owner) == 0
+
+
 def test_contact_details_and_address_are_shared_only_after_payment(client, rental):
     hold(rental)
     for who in (rental.owner, rental.renter):

@@ -65,7 +65,7 @@ function ListingRow({ item, onOpen, onEdit, onPause, onDelete }) {
 }
 
 /** Everything an owner needs: money, requests and listings */
-export default function OwnerDashboard({ listings, fee, onListingsChange, onOpen, onMessage, onBoost }) {
+export default function OwnerDashboard({ listings, fee, onListingsChange, onOpen, onMessage, requestCount, onAnswered, onBoost }) {
   const [bookings, setBookings] = useState(null)
   const [tab, setTab] = useState(null)
   const [editing, setEditing] = useState(null) // a listing, or 'new'
@@ -80,7 +80,8 @@ export default function OwnerDashboard({ listings, fee, onListingsChange, onOpen
       setBookings((shown) => shown || [])
     }
   }, [])
-  useEffect(() => { loadBookings() }, [loadBookings])
+  // Also when a new request comes in while this page is open
+  useEffect(() => { loadBookings() }, [loadBookings, requestCount])
 
   const change = async (request) => {
     setError(null)
@@ -116,7 +117,7 @@ export default function OwnerDashboard({ listings, fee, onListingsChange, onOpen
             <TabsTrigger value="listings">Listings ({listings.length})</TabsTrigger>
           </TabsList>
           <TabsContent value="bookings">
-            <OwnerBookings bookings={bookings} onChange={loadBookings} onMessage={onMessage} />
+            <OwnerBookings bookings={bookings} onChange={() => { onAnswered(); return loadBookings() }} onMessage={onMessage} />
           </TabsContent>
           <TabsContent value="listings" className="space-y-6">
             <Card>

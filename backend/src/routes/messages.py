@@ -164,6 +164,9 @@ def get_my_conversations():
 @messages_bp.route('/messages/unread-count', methods=['GET'])
 @jwt_required()
 def get_unread_count():
-    """Get count of unread messages"""
-    unread_count = Message.query.filter_by(receiver_id=int(get_jwt_identity()), is_read=False).count()
-    return jsonify({'unread_count': unread_count}), 200
+    """Counts for the badges in the menu: unread messages, and booking requests waiting for the owner"""
+    user_id = int(get_jwt_identity())
+    unread_count = Message.query.filter_by(receiver_id=user_id, is_read=False).count()
+    request_count = Booking.query.join(Equipment).filter(
+        Equipment.owner_id == user_id, Booking.status == 'pending').count()
+    return jsonify({'unread_count': unread_count, 'request_count': request_count}), 200

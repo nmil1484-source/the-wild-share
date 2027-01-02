@@ -105,6 +105,7 @@ function App() {
   const askToSignIn = useCallback(() => setShowAuthDialog(true), [])
   const saved = useSavedItems(user?.id, askToSignIn)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [requestCount, setRequestCount] = useState(0)
   const [showReviewDialog, setShowReviewDialog] = useState(false)
   const [reviewingBooking, setReviewingBooking] = useState(null)
   const [reviewForm, setReviewForm] = useState({
@@ -210,7 +211,6 @@ function App() {
         loadMyEquipment()
       }
       loadMyBookings()
-      loadUnreadCount()
     } catch (error) {
       console.error('Failed to load user:', error)
       localStorage.removeItem('access_token')
@@ -240,14 +240,16 @@ function App() {
     try {
       const response = await messagesAPI.getUnreadCount();
       setUnreadCount(response.data.unread_count || 0);
+      setRequestCount(response.data.request_count || 0);
     } catch (error) {
       console.error('Failed to load unread count:', error);
     }
   }, []);
 
-  // Keep the unread badge fresh while someone is signed in
+  // Keep the badges fresh while someone is signed in
   useEffect(() => {
     if (!user) return
+    loadUnreadCount()
     const timer = setInterval(() => { if (!document.hidden) loadUnreadCount() }, 60000)
     return () => clearInterval(timer)
   }, [user, loadUnreadCount])
@@ -376,6 +378,8 @@ function App() {
     setUser(null)
     setMyEquipment([])
     setMyBookings([])
+    setUnreadCount(0)
+    setRequestCount(0)
     // Clear all form state to prevent data leakage
     setProfileForm({ first_name: '', last_name: '', phone: '', email: '', bio: '', address: '', city: '', state: '', zip_code: '', profile_image_url: '' })
     setAuthForm({ email: '', password: '', first_name: '', last_name: '', phone: '', user_type: 'both' })
@@ -574,12 +578,12 @@ function App() {
               <>
                 <button
                   className="xl:hidden relative p-2 rounded-md hover:bg-white/20 hover:text-white"
-                  aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+                  aria-label={`${menuOpen ? 'Close menu' : 'Open menu'}${requestCount > 0 ? ', booking requests waiting' : ''}`}
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen(!menuOpen)}
                 >
                   {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-                  {unreadCount > 0 && !menuOpen && <span className="absolute top-1 right-1 bg-red-500 rounded-full h-3 w-3" />}
+                  {unreadCount + requestCount > 0 && !menuOpen && <span className="absolute top-1 right-1 bg-red-500 rounded-full h-3 w-3" />}
                 </button>
                 {/* A dropdown on phones, a row on larger screens. Picking anything closes it. */}
                 <div
@@ -608,8 +612,13 @@ function App() {
                   )}
                 </Button>
                 {(user.user_type === 'owner' || user.user_type === 'both') && (
-                  <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('equipment')}>
+                  <Button variant="ghost" className="text-white hover:bg-white/20 hover:text-white relative" onClick={() => setCurrentView('equipment')}>
                     My Equipment
+                    {requestCount > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                        {requestCount}<span className="sr-only"> new requests</span>
+                      </span>
+                    )}
                   </Button>
                 )}
                 <button 
@@ -896,6 +905,8 @@ function App() {
             onListingsChange={() => { loadMyEquipment(); loadFeatured() }}
             onOpen={openListing}
             onMessage={openConversation}
+            requestCount={requestCount}
+            onAnswered={loadUnreadCount}
             onBoost={() => setCurrentView('pricing')}
           />
         )}
