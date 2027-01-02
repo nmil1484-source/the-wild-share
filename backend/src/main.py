@@ -39,6 +39,7 @@ from src.routes.user import user_bp
 from src.routes.reports import reports_bp
 from src.routes.agreements import agreements_bp
 from src.routes.stripe_connect import stripe_connect_bp
+from src import photos
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
 # Railway's proxy sits in front of the app and sets these headers
@@ -55,9 +56,13 @@ def require_secret(name):
     return 'local-development-only-not-a-secret'
 
 
+app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024  # five photos
 app.config['SECRET_KEY'] = require_secret('SECRET_KEY')
 app.config['JWT_SECRET_KEY'] = require_secret('JWT_SECRET_KEY')
 app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(days=30)
+
+if os.environ.get('DATABASE_URL') and not photos.bucket():
+    print('WARNING: PHOTO_BUCKET is not set. Uploaded photos will be lost when this server is replaced.')
 
 # Enable CORS for all routes
 CORS(app, resources={
@@ -144,15 +149,6 @@ def session_key():
     return request.headers.get('Authorization') or get_remote_address()
 
 
-for endpoint, limit, key in [
-    ('auth.login', '10 per minute', account_key),
-    ('auth.request_password_reset', '5 per hour', account_key),
-    ('auth.reset_password', '30 per minute', get_remote_address),
-    ('auth.register', '60 per hour', get_remote_address),
-    ('messages.send_message', '30 per minute', session_key),
-]:
-    app.view_functions[endpoint] = limiter.limit(limit, key_func=key)(app.view_functions[endpoint])
-
 app.register_blueprint(equipment_bp, url_prefix='/api')
 app.register_blueprint(user_bp, url_prefix='/api')
 app.register_blueprint(reports_bp, url_prefix='/api')
@@ -170,6 +166,17 @@ app.register_blueprint(subscription_bp, url_prefix='/api/subscription')
 app.register_blueprint(boost_bp, url_prefix='/api/boost')
 app.register_blueprint(stripe_connect_bp, url_prefix='/api/stripe')
 
+for endpoint, limit, key in [
+    ('auth.login', '10 per minute', account_key),
+    ('auth.request_password_reset', '5 per hour', account_key),
+    ('auth.reset_password', '30 per minute', get_remote_address),
+    ('auth.register', '60 per hour', get_remote_address),
+    ('messages.send_message', '30 per minute', session_key),
+    ('upload.upload_image', '60 per hour', session_key),
+    ('upload.upload_multiple_images', '60 per hour', session_key),
+]:
+    app.view_functions[endpoint] = limiter.limit(limit, key_func=key)(app.view_functions[endpoint])
+
 # Serve static assets (CSS, JS, images)
 @app.route('/assets/<path:path>')
 def serve_assets(path):
@@ -179,11 +186,11 @@ def serve_assets(path):
     response.headers['Expires'] = '0'
     return response
 
-# Serve uploaded images
+# Serve uploaded images. One page shows dozens, and many visitors share an address, so they don't count as requests.
 @app.route('/uploads/<path:filename>')
+@limiter.exempt
 def serve_uploads(filename):
-    uploads_folder = os.path.join(os.path.dirname(__file__), 'static', 'uploads')
-    return send_from_directory(uploads_folder, filename)
+    return photos.send(filename)
 
 # Health check endpoint
 @app.route('/health')

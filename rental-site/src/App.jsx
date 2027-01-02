@@ -26,6 +26,7 @@ import ListingPage from './components/ListingPage'
 import ReportDialog from './components/ReportDialog'
 import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, dateRange, money, useRentalFee } from './lib/bookings'
 import { categories } from './lib/categories'
+import { uploadPhotos } from './lib/photos'
 import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
 import { SavedProvider, useSavedItems } from './lib/saved'
 import AdminDashboard from './components/AdminDashboard'
@@ -515,21 +516,8 @@ function App() {
       
       // Upload profile image if selected
       if (profileImage) {
-        const formData = new FormData()
-        formData.append('file', profileImage)
-        
-        const uploadResponse = await fetch('/api/upload/image', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-          },
-          body: formData
-        })
-        
-        if (uploadResponse.ok) {
-          const uploadData = await uploadResponse.json()
-          updatedProfileData.profile_image_url = uploadData.image_url
-        }
+        const [address] = await uploadPhotos([profileImage])
+        updatedProfileData.profile_image_url = address
       }
       
       const response = await authAPI.updateProfile(updatedProfileData)

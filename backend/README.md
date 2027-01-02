@@ -61,6 +61,10 @@ FLASK_ENV=production
 SECRET_KEY=your-secret-key
 JWT_SECRET_KEY=your-jwt-secret
 STRIPE_SECRET_KEY=sk_test_... (optional)
+AWS_ACCESS_KEY_ID=...            (email and photos)
+AWS_SECRET_ACCESS_KEY=...
+PHOTO_BUCKET=your-bucket-name     (private S3 bucket for uploaded photos)
+PHOTO_BUCKET_REGION=us-west-2     (optional, AWS_REGION otherwise)
 ```
 
 ## Equipment Categories

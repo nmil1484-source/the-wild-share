@@ -76,6 +76,12 @@ class Equipment(db.Model):
     def __repr__(self):
         return f'<Equipment {self.name}>'
 
+    @property
+    def photos(self):
+        if self.image_urls:
+            return json.loads(self.image_urls)
+        return [self.image_url] if self.image_url else []
+
     def to_dict(self, include_full_owner=False):
         now = datetime.utcnow()
         
@@ -106,7 +112,7 @@ class Equipment(db.Model):
             'monthly_price': self.monthly_price,
             'capacity_spec': self.capacity_spec,
             'image_url': self.image_url,
-            'image_urls': json.loads(self.image_urls) if self.image_urls else ([self.image_url] if self.image_url else []),
+            'image_urls': self.photos,
             'location': self.location,
             'latitude': self.latitude,
             'longitude': self.longitude,
