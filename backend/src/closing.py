@@ -29,7 +29,7 @@ def close_listing(equipment):
     equipment.deleted_at = equipment.deleted_at or datetime.utcnow()
     equipment.is_available = False
     equipment.description = ''
-    equipment.pickup_address = equipment.location = equipment.capacity_spec = None
+    equipment.pickup_address = equipment.location = equipment.capacity_spec = equipment.whats_included = None
     photos.forget(equipment.owner_id, equipment.photos)
     equipment.image_url = equipment.image_urls = None
     BlockedDay.query.filter_by(equipment_id=equipment.id).delete()

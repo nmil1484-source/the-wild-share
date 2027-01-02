@@ -136,6 +136,7 @@ def test_profile_shows_only_public_details(app, client, signup, listing):
     owner, item = listing
     profile = client.get(f'/api/users/{owner.id}').get_json()
     assert profile['name'] == 'owner T.' and [e['id'] for e in profile['listings']] == [item]
+    assert profile['rentals_completed'] == 0
     text = str(profile)
     assert owner.email not in text and '555-0100' not in text and '541-555-0101' not in text
     assert client.get(f"/api/users/{signup('renter').id}").status_code == 404
@@ -172,3 +173,14 @@ def test_price_guide_needs_enough_listings(client, signup):
     assert client.get(url).get_json() == {}
     client.post('/api/equipment', headers=owner.headers, json={'name': 'Tent', 'description': 'x', 'category': 'guide-test', 'daily_price': 500})
     assert client.get(url).get_json() == {'low': 20, 'high': 40, 'count': 5}
+
+
+def test_condition_and_what_is_included(client, listing):
+    owner, item = listing
+    url = f'/api/equipment/{item}'
+    assert client.get(url).get_json()['condition'] is None
+    for bad in ({'condition': 'broken'}, {'whats_included': 'x' * 1001}):
+        assert client.put(url, headers=owner.headers, json=bad).status_code == 400
+    assert client.put(url, headers=owner.headers, json={'condition': 'good', 'whats_included': 'Paddles\nStraps'}).status_code == 200
+    shown = client.get(url).get_json()
+    assert (shown['condition'], shown['whats_included']) == ('good', 'Paddles\nStraps')

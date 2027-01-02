@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { List, LocateFixed, Map as MapIcon, SlidersHorizontal } from 'lucide-react'
-import EquipmentCard from './EquipmentCard'
+import EquipmentCard, { LoadingCards } from './EquipmentCard'
 import PlaceInput from './PlaceInput'
 import { equipmentAPI, placesAPI } from '../lib/api'
 import { errorText } from '../lib/bookings'
@@ -198,7 +198,7 @@ export default function BrowsePage({ onOpen }) {
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       </div>
 
-      {!items && !problem && <p className="text-center py-12 text-muted-foreground">Loading...</p>}
+      {!items && !problem && <LoadingCards />}
       {onMap && items && results.asMap && (
         <Suspense fallback={<p className="text-center py-12 text-muted-foreground">Loading the map...</p>}>
           <MapView items={items} center={results.center} selected={picked?.key} onSelect={(key, group) => setPicked({ key, items: group })} />

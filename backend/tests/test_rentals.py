@@ -294,6 +294,7 @@ def test_an_early_return_pays_sooner_only_if_both_sides_confirm(rental):
     rental.clock.day = date(2099, 3, 1)
     assert pick_up(rental)[0] == 200 and rental.set(rental.owner, 'completed')[0] == 200
     assert (rental.get()['owner_returned_on'], rental.get()['payout_date']) == ('2099-03-01', '2099-03-04')
+    assert rental.call(rental.renter, 'GET', f'/api/users/{rental.owner.id}')[1]['rentals_completed'] == 1
     assert rental.call(rental.owner, 'POST', url)[0] == 404
     assert rental.call(rental.renter, 'POST', url)[0] == 200
     assert rental.call(rental.renter, 'POST', url)[0] == 400  # only once

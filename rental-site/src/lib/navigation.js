@@ -21,6 +21,13 @@ export const openHere = (e, open) => {
   open()
 }
 
+/** For links deep inside a page, where the functions from useNavigation() are out of reach */
+export const visit = (path) => {
+  window.history.pushState({}, '', path)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  window.scrollTo(0, 0)
+}
+
 function readPath() {
   const [view, id] = window.location.pathname.split('/').filter(Boolean)
   if (view === 'listings' && /^\d+$/.test(id)) return { view: 'listing', id: Number(id) }

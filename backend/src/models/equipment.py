@@ -13,6 +13,8 @@ class BlockedDay(db.Model):
 
 
 class Equipment(db.Model):
+    CONDITIONS = ('like_new', 'good', 'well_used')
+    
     id = db.Column(db.Integer, primary_key=True)
     owner_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     name = db.Column(db.String(120), nullable=False)
@@ -22,6 +24,8 @@ class Equipment(db.Model):
     weekly_price = db.Column(db.Float, nullable=True)
     monthly_price = db.Column(db.Float, nullable=True)
     capacity_spec = db.Column(db.String(500))  # Increased from 50 to allow detailed specs
+    condition = db.Column(db.String(20))  # see CONDITIONS. Empty on listings from before it was asked
+    whats_included = db.Column(db.Text)  # One thing on each line
     image_url = db.Column(db.String(255))  # Legacy single image
     image_urls = db.Column(db.Text)  # JSON array of multiple image URLs
     location = db.Column(db.String(255))  # City and state, shown to everyone
@@ -111,6 +115,8 @@ class Equipment(db.Model):
             'weekly_price': self.weekly_price,
             'monthly_price': self.monthly_price,
             'capacity_spec': self.capacity_spec,
+            'condition': self.condition,
+            'whats_included': self.whats_included,
             'image_url': self.image_url,
             'image_urls': self.photos,
             'location': self.location,

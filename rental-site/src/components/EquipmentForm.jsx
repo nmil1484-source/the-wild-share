@@ -10,11 +10,13 @@ import { AgreementChecks, DocumentText } from './Agreement'
 import { answerTo, useAgreements } from '../lib/agreements'
 import { equipmentAPI } from '../lib/api'
 import { errorText, feeFor, feeText, money } from '../lib/bookings'
-import { categories, categoryName } from '../lib/categories'
+import { categories, categoryName, CONDITIONS } from '../lib/categories'
 import { uploadPhotos } from '../lib/photos'
 
 const MAX_PHOTOS = 5
-const FIELDS = ['name', 'description', 'category', 'daily_price', 'weekly_price', 'monthly_price', 'capacity_spec', 'location', 'pickup_address', 'security_deposit']
+const MIN_SUGGESTED = 10 // below this, the smallest fee takes most of a one-day rental
+const ID_CHECK_ABOVE = 500 // same as IDENTITY_CHECK_ABOVE on the server
+const FIELDS = ['name', 'description', 'category', 'daily_price', 'weekly_price', 'monthly_price', 'capacity_spec', 'condition', 'whats_included', 'location', 'pickup_address', 'security_deposit']
 
 /** Add a listing, or edit `item` */
 export default function EquipmentForm({ item, fee, onClose, onSaved }) {
@@ -27,6 +29,7 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
   const promises = useAgreements().listing // empty while agreements are off
   const previews = useRef([])
   const [guide, setGuide] = useState({})
+  const [worth, setWorth] = useState('') // only used here, to suggest prices
 
   useEffect(() => {
     let active = true
@@ -68,6 +71,8 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
       setBusy(false)
     }
   }
+
+  const suggested = [0.03, 0.04, 0.05].map((share) => Math.max(MIN_SUGGESTED, Math.round(worth * share)))
 
   const price = (name, label, required) => (
     <div>
@@ -120,11 +125,24 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
           </div>
           <div>
             <Label htmlFor="description">Description</Label>
-            <Textarea id="description" required rows={4} placeholder="What is included, its condition, and anything a renter should know" value={form.description} onChange={set('description')} />
+            <Textarea id="description" required rows={4} placeholder="What it is good for, who it suits, and anything a renter should know" value={form.description} onChange={set('description')} />
           </div>
           <div>
             <Label htmlFor="capacity_spec">Size and specs (optional)</Label>
             <Input id="capacity_spec" maxLength={500} placeholder="1000Wh battery, or fits riders 5'4&quot; to 5'10&quot;" value={form.capacity_spec} onChange={set('capacity_spec')} />
+          </div>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="condition">Condition</Label>
+              <select id="condition" required className="w-full h-10 md:h-9 px-3 border border-input rounded-md bg-white text-base md:text-sm" value={form.condition} onChange={set('condition')}>
+                <option value="">Choose one</option>
+                {Object.entries(CONDITIONS).map(([id, [name, text]]) => <option key={id} value={id}>{name}: {text}</option>)}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="whats_included">What&apos;s included (one thing on each line)</Label>
+              <Textarea id="whats_included" rows={3} maxLength={1000} placeholder={'Two paddles\nTwo life jackets, adult medium\nRoof straps'} value={form.whats_included} onChange={set('whats_included')} />
+            </div>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div>
@@ -137,16 +155,28 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
               <p className="text-xs text-muted-foreground mt-1">Private. Only renters you accepted, and who paid, see it.</p>
             </div>
           </div>
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 space-y-2 text-sm text-emerald-900">
+            <Label htmlFor="worth">Not sure what to charge? What would it sell for today, used? ($)</Label>
+            <div className="flex flex-wrap items-center gap-3">
+              <Input id="worth" type="number" inputMode="decimal" min="0" step="1" className="w-32 bg-white" value={worth} onChange={(e) => setWorth(e.target.value)} />
+              {worth > 0 && (
+                <Button type="button" size="sm" variant="outline" onClick={() => setForm({ ...form, daily_price: String(suggested[1]), security_deposit: String(Math.round(worth)) })}>
+                  Use ${suggested[1]} a day and a ${Math.round(worth).toLocaleString('en-US')} damage limit
+                </Button>
+              )}
+            </div>
+            <p>
+              {worth > 0
+                ? `We suggest $${suggested[0]} to $${suggested[2]} a day, and a damage limit of what it is worth.${worth > ID_CHECK_ABOVE ? ` With a limit over $${ID_CHECK_ABOVE}, renters have to verify their ID first.` : ''}`
+                : 'We use this to suggest a price and a damage limit. We do not save it or show it to anyone.'}
+              {guide.count && ` Typical ${categoryName(form.category)} listings here are ${money(guide.low)} to ${money(guide.high)} a day.`}
+            </p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {price('daily_price', 'Price per day ($)', true)}
             {price('weekly_price', 'Per week (optional)')}
             {price('monthly_price', 'Per month (optional)')}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {guide.count
-              ? `Typical ${categoryName(form.category)} listings here are ${money(guide.low)} to ${money(guide.high)} a day.`
-              : 'Not sure what to ask? Try 3% to 5% of what it would cost to replace. For a $600 kayak, that is $18 to $30 a day.'}
-          </p>
           {form.daily_price > 0 && fee !== null && (
             <p className="text-sm">
               {[1, 3].map((days) => [days, form.daily_price * days]).map(([days, total]) => `For ${days} ${days === 1 ? 'day' : 'days'} you receive ${money(total - feeFor(total, fee))}`).join('. ')}, after {feeText(fee)}.
@@ -154,7 +184,7 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
           )}
           <div>
             <Label htmlFor="security_deposit">Damage limit ($)</Label>
-            <Input id="security_deposit" type="number" inputMode="decimal" min="0" step="0.01" required placeholder="What it would cost to replace" value={form.security_deposit} onChange={set('security_deposit')} />
+            <Input id="security_deposit" type="number" inputMode="decimal" min="0" step="0.01" required placeholder="What it is worth today" value={form.security_deposit} onChange={set('security_deposit')} />
             <p className="text-xs text-muted-foreground mt-1">The most a renter&apos;s card can be charged if your item is damaged, lost or not returned. Renters do not pay it up front. Enter 0 if you do not want to be able to claim.</p>
           </div>
           {!item && promises && (

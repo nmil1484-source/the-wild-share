@@ -257,6 +257,14 @@ def get_equipment(equipment_id):
     )
     return jsonify(equipment_data), 200
 
+def details_problem(data):
+    if data.get('condition') and data['condition'] not in Equipment.CONDITIONS:
+        return 'Choose the condition from the list'
+    if len(str(data.get('whats_included') or '')) > 1000:
+        return 'Keep the list of what is included under 1,000 characters'
+    return None
+
+
 def price_problem(data):
     """A price has to leave the owner something after the smallest fee"""
     for name in ('daily_price', 'weekly_price', 'monthly_price'):
@@ -307,7 +315,7 @@ def create_equipment():
     
     # Handle image URLs (support both single and multiple)
     import json
-    problem = name_problem(data['name']) or location_problem(data) or price_problem(data)
+    problem = name_problem(data['name']) or location_problem(data) or price_problem(data) or details_problem(data)
     if problem:
         return jsonify({'error': problem}), 400
     image_urls = data.get('image_urls', [])
@@ -324,6 +332,8 @@ def create_equipment():
         weekly_price=float(data['weekly_price']) if data.get('weekly_price') else None,
         monthly_price=float(data['monthly_price']) if data.get('monthly_price') else None,
         capacity_spec=data.get('capacity_spec'),
+        condition=data.get('condition') or None,
+        whats_included=data.get('whats_included'),
         image_url=image_urls[0] if image_urls else None,  # First image as primary
         image_urls=json.dumps(image_urls) if image_urls else None,  # All images as JSON
         location=data.get('location'),
@@ -362,7 +372,7 @@ def update_equipment(equipment_id):
         return jsonify({'error': 'You can only update your own equipment'}), 403
     
     data = request.get_json()
-    problem = name_problem(data.get('name')) or location_problem(data) or price_problem(data)
+    problem = name_problem(data.get('name')) or location_problem(data) or price_problem(data) or details_problem(data)
     if problem:
         return jsonify({'error': problem}), 400
     
@@ -383,6 +393,10 @@ def update_equipment(equipment_id):
         equipment.monthly_price = float(data['monthly_price']) if data['monthly_price'] else None
     if 'capacity_spec' in data:
         equipment.capacity_spec = data['capacity_spec']
+    if 'condition' in data:
+        equipment.condition = data['condition'] or None
+    if 'whats_included' in data:
+        equipment.whats_included = data['whats_included']
     if 'image_urls' in data:
         import json
         image_urls = data['image_urls']
