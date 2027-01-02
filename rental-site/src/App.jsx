@@ -131,8 +131,8 @@ function App() {
     },
     {
       icon: Shield,
-      title: 'Owner-Set Deposits',
-      description: 'Owners choose the deposit, and you are charged only for approved damage'
+      title: 'No Deposit to Pay',
+      description: 'Owners set a damage limit, and you are charged only for damage we approve'
     },
     {
       icon: Clock,
@@ -702,9 +702,9 @@ function App() {
                           value={authForm.password}
                           onChange={(e) => setAuthForm({...authForm, password: e.target.value})}
                           required
-                          minLength={authMode === 'reset-password' ? 8 : undefined}
+                          minLength={authMode === 'login' ? undefined : 8}
                         />
-                        {authMode === 'reset-password' && (
+                        {authMode !== 'login' && (
                           <p className="text-sm text-gray-500 mt-1">Password must be at least 8 characters</p>
                         )}
                       </div>
@@ -715,6 +715,16 @@ function App() {
                         <p className="text-sm">
                           Read the <a href="/terms-of-service" target="_blank" rel="noreferrer" className="underline text-emerald-700">Terms of Service</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline text-emerald-700">Privacy Policy</a>.
                         </p>
+                      </div>
+                    )}
+                    {authMode === 'register' && !agreements.signup && (
+                      <div className="flex items-center space-x-2">
+                        <input type="checkbox" id="terms" checked={authForm.terms_agreed} onChange={(e) => setAuthForm({ ...authForm, terms_agreed: e.target.checked })} />
+                        <Label htmlFor="terms" className="text-sm font-normal text-muted-foreground">
+                          I agree to the{" "}
+                          <button type="button" onClick={() => { setShowAuthDialog(false); setCurrentView('terms-of-service'); }} className="underline hover:text-emerald-600">Terms of Service</button> and{" "}
+                          <button type="button" onClick={() => { setShowAuthDialog(false); setCurrentView('privacy-policy'); }} className="underline hover:text-emerald-600">Privacy Policy</button>.
+                        </Label>
                       </div>
                     )}
                     <Button type="submit" className="w-full" disabled={loading}>
@@ -734,16 +744,6 @@ function App() {
                       >
                         Forgot password?
                       </Button>
-                    )}
-                                        {authMode === 'register' && !agreements.signup && (
-                      <div className="flex items-center space-x-2 mt-4">
-                        <input type="checkbox" id="terms" checked={authForm.terms_agreed} onChange={(e) => setAuthForm({ ...authForm, terms_agreed: e.target.checked })} />
-                        <Label htmlFor="terms" className="text-sm font-normal text-muted-foreground">
-                          I agree to the{" "}
-                          <button type="button" onClick={() => { setShowAuthDialog(false); setCurrentView('terms-of-service'); }} className="underline hover:text-emerald-600">Terms of Service</button> and{" "}
-                          <button type="button" onClick={() => { setShowAuthDialog(false); setCurrentView('privacy-policy'); }} className="underline hover:text-emerald-600">Privacy Policy</button>.
-                        </Label>
-                      </div>
                     )}
                     <Button
                       type="button"
@@ -821,8 +821,8 @@ function App() {
                     <div className="flex items-start gap-2">
                       <Shield className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-emerald-900">Security Deposits</p>
-                        <p className="text-emerald-700">Owners are covered up to the deposit for approved damage</p>
+                        <p className="font-semibold text-emerald-900">Damage Cover</p>
+                        <p className="text-emerald-700">Owners can claim up to their damage limit for approved damage</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
@@ -868,6 +868,7 @@ function App() {
             user={user}
             version={bookingVersion}
             onBack={() => setCurrentView('browse')}
+            onManage={() => setCurrentView('equipment')}
             onRequest={startBooking}
             onMessage={openConversation}
             onOpenProfile={openProfile}
@@ -918,7 +919,7 @@ function App() {
                           </p>
                           {booking.deposit_amount > 0 && (
                             <p className="text-sm">
-                              <strong>Deposit:</strong> up to {money(booking.deposit_amount)}, charged only for approved damage
+                              <strong>Damage limit:</strong> up to {money(booking.deposit_amount)}, charged only for approved damage
                             </p>
                           )}
                           {booking.owner?.email && (
@@ -1462,12 +1463,12 @@ function App() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>3. Security Deposit</CardTitle>
+                  <CardTitle>3. Damage Limit</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div>
-                    <h4 className="font-semibold">Deposit Amount</h4>
-                    <p className="text-muted-foreground">Equipment owners may require a security deposit. The owner sets the amount, which is shown before you send a booking request. It is not charged up front. Your card is saved, and the deposit is the most it can be charged for damage.</p>
+                    <h4 className="font-semibold">How It Works</h4>
+                    <p className="text-muted-foreground">Renters do not pay a deposit. Each owner sets a damage limit, which is shown before you send a booking request. Your card is saved, and the limit is the most it can be charged if the item is damaged, lost or not returned.</p>
                   </div>
                   <div>
                     <h4 className="font-semibold">Refund Policy</h4>

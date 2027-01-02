@@ -24,6 +24,9 @@ def register():
         if field not in data:
             return jsonify({'error': f'{field} is required'}), 400
     
+    if len(data['password']) < 8:
+        return jsonify({'error': 'Password must be at least 8 characters'}), 400
+    
     # Check if user already exists
     if User.query.filter_by(email=data['email']).first():
         return jsonify({'error': 'Email already registered'}), 400

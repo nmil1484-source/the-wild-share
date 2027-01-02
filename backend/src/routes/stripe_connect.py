@@ -65,7 +65,14 @@ def create_onboarding_link():
                 identity={'country': 'US', 'entity_type': 'individual'},
                 dashboard='express',
                 # The site pays Stripe's fees and covers an owner's negative balance
-                defaults={'responsibilities': {'fees_collector': 'application', 'losses_collector': 'application'}},
+                defaults={
+                    'responsibilities': {'fees_collector': 'application', 'losses_collector': 'application'},
+                    # Answers Stripe's questions about the owner's "business", so they don't have to
+                    'profile': {
+                        'business_url': f'{frontend_url()}/people/{user.id}',
+                        'product_description': 'Rents out their own outdoor gear to people nearby on The Wild Share',
+                    },
+                },
                 configuration={'recipient': {'capabilities': {'stripe_balance': {'stripe_transfers': {'requested': True}}}}},
             )
             user.stripe_account_id = account['id']

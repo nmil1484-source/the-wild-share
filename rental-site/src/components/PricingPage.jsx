@@ -120,7 +120,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                     <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">Damage Cover</p>
-                      <p className="text-sm text-gray-600">The renter&apos;s card is on file, up to your deposit</p>
+                      <p className="text-sm text-gray-600">The renter&apos;s card is on file, up to your damage limit</p>
                     </div>
                   </div>
                 </div>
@@ -128,7 +128,7 @@ const PricingPage = ({ user, onViewChange, onBoostClick }) => {
                   <div className="flex items-start gap-3">
                     <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold">Your Own Deposit</p>
+                      <p className="font-semibold">Your Own Damage Limit</p>
                       <p className="text-sm text-gray-600">You set it, and we charge it only for damage we approve</p>
                     </div>
                   </div>

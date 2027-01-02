@@ -89,19 +89,22 @@ function BookingBox({ item, blockedDates, signedIn, onRequest, onMessage }) {
 }
 
 /** The owner's own calendar: pick days, then block them or open them again */
-function OwnerCalendar({ item, dates, onChange }) {
+function OwnerCalendar({ item, dates, onChange, onManage }) {
   const [range, setRange] = useState()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [saved, setSaved] = useState(null)
   const own = new Set(dates.blocked_by_owner)
 
   const save = async (blocked) => {
     setSaving(true)
     setError(null)
+    setSaved(null)
     try {
       const { data } = await equipmentAPI.setBlockedDates(item.id, iso(range.from), iso(range.to || range.from), blocked)
       onChange(data)
       setRange(undefined)
+      setSaved(blocked ? 'Saved. Renters cannot book those days.' : 'Saved. Renters can book those days again.')
     } catch (err) {
       setError(errorText(err, 'We could not save these dates. Please try again.'))
     }
@@ -112,7 +115,7 @@ function OwnerCalendar({ item, dates, onChange }) {
     <div className="space-y-4">
       <div>
         <h3 className="font-semibold">Your calendar</h3>
-        <p className="text-sm text-muted-foreground">Choose a day, or a first and last day, then block the days you need the item yourself.</p>
+        <p className="text-sm text-muted-foreground">Choose a day, or a first and last day, then block the days you need the item yourself. Changes save right away.</p>
       </div>
       <Calendar
         mode="range"
@@ -131,6 +134,8 @@ function OwnerCalendar({ item, dates, onChange }) {
         <Button className="flex-1" disabled={saving || !range?.from} onClick={() => save(true)}>Block Days</Button>
         <Button className="flex-1" variant="outline" disabled={saving || !range?.from} onClick={() => save(false)}>Open Days</Button>
       </div>
+      {saved && <p role="status" className="text-sm font-medium text-emerald-700">{saved}</p>}
+      <Button variant="link" className="w-full" onClick={onManage}>Back to My Equipment</Button>
       {!item.can_book && (
         <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3">
           People can&apos;t book this yet. Connect your bank account under My Equipment so you can be paid.
@@ -164,7 +169,7 @@ function OwnerCard({ owner, onOpen }) {
 }
 
 /** One listing, at its own address. `version` changes when a booking may have taken some days. */
-export default function ListingPage({ listingId, user, version, onBack, onRequest, onMessage, onOpenProfile, onReport }) {
+export default function ListingPage({ listingId, user, version, onBack, onManage, onRequest, onMessage, onOpenProfile, onReport }) {
   const [item, setItem] = useState(null)
   const [dates, setDates] = useState({ blocked_dates: [] })
   const [reviews, setReviews] = useState([])
@@ -273,12 +278,12 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
               </ul>
             </div>
             <div>
-              <h3 className="text-base font-semibold mb-2">Pickup and deposit</h3>
+              <h3 className="text-base font-semibold mb-2">Pickup and damage</h3>
               <p>You get the pickup address and the owner&apos;s contact details once the owner accepts and your card is charged.</p>
               <p className="mt-2">
                 {item.security_deposit > 0
-                  ? `The deposit is ${money(item.security_deposit)}. It is not charged up front, only for damage we approve.`
-                  : 'The owner does not ask for a deposit.'}
+                  ? `There is no deposit to pay. If the item is damaged, lost or not returned, the most your card can be charged is ${money(item.security_deposit)}, and only after we review it.`
+                  : 'There is no deposit to pay, and the owner has not set a damage limit.'}
               </p>
             </div>
           </section>
@@ -299,7 +304,7 @@ export default function ListingPage({ listingId, user, version, onBack, onReques
                 ))}
               </div>
               {isOwner
-                ? <OwnerCalendar item={item} dates={dates} onChange={setDates} />
+                ? <OwnerCalendar item={item} dates={dates} onChange={setDates} onManage={onManage} />
                 : <BookingBox key={item.id} item={item} blockedDates={dates.blocked_dates} signedIn={!!user} onRequest={onRequest} onMessage={onMessage} />}
             </CardContent>
           </Card>

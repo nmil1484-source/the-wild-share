@@ -3,16 +3,33 @@ import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card.jsx'
 import { payoutsAPI } from '../lib/api'
 
+const CHECKS = 8
+
 export default function OwnerPayouts() {
   const [status, setStatus] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+
+  const [checksLeft, setChecksLeft] = useState(CHECKS)
 
   useEffect(() => {
     payoutsAPI.getStatus()
       .then(({ data }) => setStatus(data))
       .catch(() => setError('We could not check your payout setup. Please refresh the page.'))
   }, [])
+
+  // Stripe needs a few seconds after sign-up before it says yes, so ask again for a while
+  const waiting = Boolean(status?.has_account && !status.onboarding_complete && checksLeft > 0)
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => {
+      payoutsAPI.getStatus()
+        .then(({ data }) => setStatus(data))
+        .catch(() => {})
+        .finally(() => setChecksLeft((left) => left - 1))
+    }, 4000)
+    return () => clearTimeout(timer)
+  }, [waiting, checksLeft])
 
   const openStripe = async (request, field) => {
     setBusy(true)
@@ -37,7 +54,8 @@ export default function OwnerPayouts() {
         <CardTitle>{ready ? 'Payouts are set up' : 'Set up payouts to accept bookings'}</CardTitle>
         <CardDescription>
           {ready && 'We pay you through Stripe the day after each pickup.'}
-          {started && 'Stripe needs more details from you, or is still checking the ones you sent. Renters cannot book your equipment until this is done.'}
+          {started && waiting && 'Checking with Stripe. This usually takes a few seconds after you finish the sign-up.'}
+          {started && !waiting && 'Stripe needs more details from you, or is still checking the ones you sent. Renters cannot book your equipment until this is done.'}
           {!ready && !started && 'Connect your bank account through Stripe. Renters cannot book your equipment until this is done.'}
         </CardDescription>
       </CardHeader>

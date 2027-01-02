@@ -35,7 +35,7 @@ export default function ReportDialog({ booking, kind, onClose, onSent }) {
           <DialogTitle>{isDamage ? 'Report Damage' : 'Report a Problem'}</DialogTitle>
           <DialogDescription>
             {isDamage
-              ? `We review every report before charging the renter. You can ask for up to the ${money(booking.deposit_amount)} deposit.`
+              ? `We review every report before charging the renter. You can ask for up to the ${money(booking.deposit_amount)} damage limit.`
               : 'We hold the owner\'s payout while we look into it, then decide on a refund.'}
           </DialogDescription>
         </DialogHeader>

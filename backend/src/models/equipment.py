@@ -28,7 +28,7 @@ class Equipment(db.Model):
     latitude = db.Column(db.Float)  # Of the town in `location`, never of the address. Set by place_on_map.
     longitude = db.Column(db.Float)
     pickup_address = db.Column(db.String(255))  # Exact address, shared only after a booking is accepted and paid
-    security_deposit = db.Column(db.Float, default=0.0)  # Owner-specified refundable deposit
+    security_deposit = db.Column(db.Float, default=0.0)  # Damage limit: the most a renter's card can be charged
     is_available = db.Column(db.Boolean, default=True)
     average_rating = db.Column(db.Float, default=0.0)  # Average rating from reviews
     

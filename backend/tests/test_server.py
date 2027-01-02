@@ -172,3 +172,10 @@ def test_signed_webhook_activates_a_boost_once(client, signup, monkeypatch):
     assert first['is_homepage_featured'] is True
     assert send('whsec_test') == 200
     assert listing()['homepage_featured_expires_at'] == first['homepage_featured_expires_at']
+
+
+def test_a_short_password_is_refused(client):
+    account = {'email': 'short@example.test', 'first_name': 'Sam', 'last_name': 'Lee'}
+    r = client.post('/api/auth/register', json={**account, 'password': '1234567'})
+    assert r.status_code == 400 and '8 characters' in r.get_json()['error']
+    assert client.post('/api/auth/register', json={**account, 'password': '12345678'}).status_code == 201

@@ -18,7 +18,7 @@ const FIELDS = ['name', 'description', 'category', 'daily_price', 'weekly_price'
 
 /** Add a listing, or edit `item` */
 export default function EquipmentForm({ item, fee, onClose, onSaved }) {
-  const [form, setForm] = useState(() => Object.fromEntries(FIELDS.map((name) => [name, item?.[name] || (name === 'category' ? 'bikes' : '')])))
+  const [form, setForm] = useState(() => Object.fromEntries(FIELDS.map((name) => [name, item?.[name] || (name === 'category' ? 'bikes' : name === 'security_deposit' && item ? 0 : '')])))
   // Photos already on the listing have only a url, new ones have a file too. The first is the cover.
   const [photos, setPhotos] = useState(() => (item?.image_urls || []).map((url) => ({ url })))
   const [busy, setBusy] = useState(false)
@@ -136,8 +136,9 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
             <p className="text-sm text-muted-foreground">You receive {money(form.daily_price * (1 - fee / 100))} per day after the {fee}% service fee.</p>
           )}
           <div>
-            {price('security_deposit', 'Deposit (optional)')}
-            <p className="text-xs text-muted-foreground mt-1">The most a renter can be charged if you report damage and we approve it. Renters do not pay it up front.</p>
+            <Label htmlFor="security_deposit">Damage limit ($)</Label>
+            <Input id="security_deposit" type="number" inputMode="decimal" min="0" step="0.01" required placeholder="What it would cost to replace" value={form.security_deposit} onChange={set('security_deposit')} />
+            <p className="text-xs text-muted-foreground mt-1">The most a renter&apos;s card can be charged if your item is damaged, lost or not returned. Renters do not pay it up front. Enter 0 if you do not want to be able to claim.</p>
           </div>
           {!item && promises && (
             <div className="rounded-lg border p-4 space-y-3">
