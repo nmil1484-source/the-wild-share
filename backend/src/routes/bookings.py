@@ -111,7 +111,7 @@ PAYMENT_ERRORS = (money.PaymentProblem, stripe.StripeError)
 @bookings_bp.route('/rental-fee', methods=['GET'])
 def get_rental_fee():
     """The current service fee, so every page shows the same number, and whether boosts are for sale"""
-    return jsonify({'fee_percent': money.RENTAL_FEE_PERCENT, 'boosts_on': boosts_on()}), 200
+    return jsonify({'fee_percent': money.RENTAL_FEE_PERCENT, 'fee_minimum': money.RENTAL_FEE_MINIMUM, 'boosts_on': boosts_on()}), 200
 
 
 @bookings_bp.route('/equipment/<int:equipment_id>/estimate', methods=['GET'])
@@ -133,7 +133,7 @@ def get_estimate(equipment_id):
         'deposit_amount': equipment.security_deposit or 0,
         'late_daily_fee': money.late_daily_fee(equipment.daily_price),
         'fee_percent': money.RENTAL_FEE_PERCENT,
-        'owner_payout': money.payout_after_fee(total, money.RENTAL_FEE_PERCENT),
+        'owner_payout': money.payout_after_fee(total, money.RENTAL_FEE_PERCENT, money.RENTAL_FEE_MINIMUM),
         'available': is_open(equipment_id, start, end)
     }), 200
 
@@ -201,6 +201,7 @@ def create_booking():
         deposit_amount=equipment.security_deposit or 0,
         late_daily_fee=money.late_daily_fee(equipment.daily_price),
         fee_percent=money.RENTAL_FEE_PERCENT,
+        fee_minimum=money.RENTAL_FEE_MINIMUM,
         status='unpaid'
     )
     db.session.add(booking)
@@ -361,6 +362,7 @@ def update_booking_status(booking_id):
         else:
             booking.status = new_status
             if new_status == 'completed':
+                booking.owner_returned_on = today()
                 record_completed_rental(booking.renter)
     except PAYMENT_ERRORS as e:
         return payment_error(e)
@@ -371,6 +373,8 @@ def update_booking_status(booking_id):
         send_booking_email(booking, 'cancelled_by_owner' if is_owner else 'cancelled_by_renter')
     elif new_status in ('confirmed', 'declined'):
         send_booking_email(booking, new_status)
+    elif new_status == 'completed' and not booking.renter_returned_on:
+        send_booking_email(booking, 'returned_renter')
     if new_status == 'confirmed':
         send_signed_agreements(booking)
     
@@ -378,6 +382,22 @@ def update_booking_status(booking_id):
         'message': 'Booking updated',
         'booking': booking.to_dict()
     }), 200
+
+
+@bookings_bp.route('/bookings/<int:booking_id>/returned', methods=['POST'])
+@jwt_required()
+def confirm_return(booking_id):
+    """The renter's word that the gear is back. The owner confirms by marking it as returned."""
+    booking = db.session.get(Booking, booking_id, with_for_update=True)
+    if not booking or booking.renter_id != int(get_jwt_identity()):
+        return jsonify({'error': 'Booking not found'}), 404
+    if not booking.can_confirm_return:
+        return jsonify({'error': 'This return cannot be confirmed'}), 400
+    booking.renter_returned_on = today()
+    db.session.commit()
+    if booking.status == 'active':
+        send_booking_email(booking, 'returned_owner')
+    return jsonify({'message': 'Return confirmed', 'booking': booking.to_dict()}), 200
 
 
 @bookings_bp.route('/bookings/<int:booking_id>/problem', methods=['POST'])

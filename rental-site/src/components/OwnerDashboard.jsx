@@ -23,7 +23,7 @@ function Summary({ bookings }) {
   const cards = [
     ['New requests', waiting, waiting ? 'Answer within 24 hours' : 'All answered'],
     ['Coming up', coming.length, coming.length ? `Next pickup ${dateText(coming[0].start_date)}` : `${out} out now`],
-    ['Upcoming payouts', total(bookings.filter((booking) => booking.paid && !booking.owner_paid)), 'Sent the day after pickup'],
+    ['Upcoming payouts', total(bookings.filter((booking) => booking.paid && !booking.owner_paid)), 'Sent the day after each return'],
     ['Paid out', total(bookings.filter((booking) => booking.owner_paid)), 'After our service fee'],
   ]
   return (

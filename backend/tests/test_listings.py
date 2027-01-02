@@ -162,3 +162,13 @@ def test_saved_listings(client, signup, listing):
     assert saved() == []
     client.put(f'/api/saved/{other}', headers=renter.headers)
     assert client.delete('/api/auth/delete-account', headers=renter.headers).status_code == 200
+
+
+def test_price_guide_needs_enough_listings(client, signup):
+    owner = signup('guide')
+    url = '/api/equipment/price-guide?category=guide-test'
+    for price in (10, 20, 30, 40):
+        client.post('/api/equipment', headers=owner.headers, json={'name': 'Tent', 'description': 'x', 'category': 'guide-test', 'daily_price': price})
+    assert client.get(url).get_json() == {}
+    client.post('/api/equipment', headers=owner.headers, json={'name': 'Tent', 'description': 'x', 'category': 'guide-test', 'daily_price': 500})
+    assert client.get(url).get_json() == {'low': 20, 'high': 40, 'count': 5}

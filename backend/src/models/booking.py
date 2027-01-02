@@ -22,11 +22,14 @@ class Booking(db.Model):
     
     # Money (see rental_payments.py)
     fee_percent = db.Column(db.Float)  # The site's share when this was booked
+    fee_minimum = db.Column(db.Float)  # The least it was then. Empty on bookings from before there was one
     payment_intent_id = db.Column(db.String(255))
     held_at = db.Column(db.DateTime)  # Card held, request sent to the owner
     paid_at = db.Column(db.DateTime)  # Card charged
     refund_amount = db.Column(db.Float, default=0.0)
     owner_paid_at = db.Column(db.DateTime)
+    owner_returned_on = db.Column(db.Date)  # The day each side confirmed the return
+    renter_returned_on = db.Column(db.Date)
     problem_note = db.Column(db.Text)
     problem_status = db.Column(db.String(20))  # open (holds the payout), resolved
     damage_amount = db.Column(db.Float)
@@ -79,7 +82,7 @@ class Booking(db.Model):
 
     def to_dict(self, show_contact=None):
         from src.models.renter_review import RenterReview
-        from src.rental_payments import owner_payout, payout_date, refund_due
+        from src.rental_payments import owner_payout, payout_date, refund_due, service_fee
         show_email = bool(show_contact)  # only for admins, so people keep messaging on the site
         if show_contact is None:
             show_contact = self.contact_is_shared
@@ -94,12 +97,16 @@ class Booking(db.Model):
             'total_cost': self.total_cost,
             'deposit_amount': self.deposit_amount,
             'fee_percent': self.fee_percent,
+            'service_fee': service_fee(self),
             'owner_payout': owner_payout(self),
             'payout_date': payout_date(self).isoformat(),
             'paid': bool(self.paid_at),
             'owner_paid': bool(self.owner_paid_at),
             'refund_amount': self.refund_amount or 0,
             'refund_if_cancelled': refund_due(self) if self.status == 'confirmed' else None,
+            'owner_returned_on': self.owner_returned_on.isoformat() if self.owner_returned_on else None,
+            'renter_returned_on': self.renter_returned_on.isoformat() if self.renter_returned_on else None,
+            'can_confirm_return': self.can_confirm_return,
             'problem_status': self.problem_status,
             'problem_note': self.problem_note,
             'damage_status': self.damage_status,
@@ -177,6 +184,11 @@ class Booking(db.Model):
     def is_paid_and_over(self):
         over = self.status == 'completed' or (self.status in ('confirmed', 'active') and self.due_back <= today())
         return bool(self.paid_at) and over
+
+    @property
+    def can_confirm_return(self):
+        """The renter can say they gave the gear back, until the owner is paid"""
+        return self.status in ('active', 'completed') and not self.renter_returned_on and not self.owner_paid_at
 
     @property
     def can_report_late(self):

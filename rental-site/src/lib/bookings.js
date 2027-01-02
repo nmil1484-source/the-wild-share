@@ -38,19 +38,33 @@ export const errorText = (err, fallback) => err.response?.data?.error || fallbac
 // The server's fee setting, so a change there shows up everywhere. Null until it loads.
 let settings // asked for once, and again only if that failed
 
-function useSetting(name, before) {
+function useSetting(pick, before) {
   const [value, setValue] = useState(before)
   useEffect(() => {
     settings ||= bookingsAPI.getRentalFee().catch((err) => { settings = undefined; throw err })
-    settings.then(({ data }) => setValue(data[name])).catch(() => {})
-  }, [name])
+    settings.then(({ data }) => setValue(pick(data))).catch(() => {})
+  }, [pick])
   return value
 }
 
-export const useRentalFee = () => useSetting('fee_percent', null)
-export const useBoostsOn = () => useSetting('boosts_on', false)
+const pickFee = (data) => ({ percent: data.fee_percent, minimum: data.fee_minimum || 0 })
+const pickBoosts = (data) => data.boosts_on
 
-export const feeText = (fee) => (fee === null ? 'our small service fee' : `our ${fee}% service fee`)
+/** { percent, minimum } */
+export const useRentalFee = () => useSetting(pickFee, null)
+export const useBoostsOn = () => useSetting(pickBoosts, false)
+
+// Same rule as fee_for() on the server
+export const feeFor = (amount, fee) => Math.min(amount, Math.max(Math.round(amount * fee.percent) / 100, fee.minimum))
+
+export const feeText = (fee) => (fee === null ? 'our small service fee'
+  : `our ${fee.percent}% service fee${fee.minimum > 0 ? ` (at least $${fee.minimum} a rental)` : ''}`)
+
+/** Who said the gear is back, and when. Empty until one side has. */
+export const returnText = (booking) => {
+  const said = [['owner', booking.owner_returned_on], ['renter', booking.renter_returned_on]].filter(([, day]) => day)
+  return said.map(([who, day]) => `confirmed by the ${who} on ${dateText(day)}`).join(', ')
+}
 
 // Same rule as LATE_FEE_RATE and LATE_DAYS_MAX on the server
 export const lateFeeText = (fee) =>

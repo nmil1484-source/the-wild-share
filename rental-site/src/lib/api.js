@@ -33,6 +33,7 @@ export const authAPI = {
 
 // Equipment API
 export const equipmentAPI = {
+  getPriceGuide: (category) => api.get('/equipment/price-guide', { params: { category } }),
   search: (params) => api.get('/equipment', { params }),
   searchMap: (params) => api.get('/equipment/map', { params }),
   getById: (id) => api.get(`/equipment/${id}`),
@@ -58,6 +59,7 @@ export const bookingsAPI = {
   getEstimate: (equipmentId, startDate, endDate) => api.get(`/equipment/${equipmentId}/estimate`, { params: { start_date: startDate, end_date: endDate } }),
   getRentalFee: () => api.get('/rental-fee'),
   pay: (id) => api.post(`/bookings/${id}/payment`),
+  confirmReturn: (id) => api.post(`/bookings/${id}/returned`),
   reportProblem: (id, data) => api.post(`/bookings/${id}/problem`, data),
   addPhotos: (id, form) => api.post(`/bookings/${id}/photos`, form, { headers: { 'Content-Type': 'multipart/form-data' } }),
   answerReport: (id, kind, note) => api.post(`/bookings/${id}/answer`, { kind, note }),

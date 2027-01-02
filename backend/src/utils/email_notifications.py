@@ -82,6 +82,13 @@ BOOKING_EMAILS = {
         'renter', 'Your Return Is Coming Up',
         'This rental is about to end. Agree on a time with the owner, and bring the gear back clean and complete. '
         'Add photos under My Bookings when you hand it over.'),
+    'returned_owner': (
+        'owner', 'The Renter Says Your Gear Is Back',
+        'If you have it, check it and press "Mark as Returned" under My Equipment. If you do not, message the renter.'),
+    'returned_renter': (
+        'renter', 'Your Return Was Recorded',
+        'The owner marked the gear as returned. Press "I Returned It" under My Bookings to confirm. If something was wrong with the '
+        'rental, report it there too. We pay the owner the day after the rental ends.'),
     'extended': ('renter', 'You Have More Time', 'The owner agreed to a later return date. There is no charge for the extra time.'),
     'overdue_owner': (
         'owner', 'Your Gear Was Due Back',
@@ -144,7 +151,7 @@ def booking_email_details(booking, event, recipient):
         if booking.refund_amount:
             details.append(('Refund to renter', dollars(booking.refund_amount)))
         if recipient == 'owner':
-            details.append((f'You receive (after the {booking.fee_percent:g}% service fee)', dollars(info['owner_payout'])))
+            details.append((f"You receive (after our {dollars(info['service_fee'])} service fee)", dollars(info['owner_payout'])))
     if event.startswith('problem'):
         details.append(('Problem', booking.problem_note))
     if event == 'confirmed' or '_soon_' in event or event.startswith('overdue'):
