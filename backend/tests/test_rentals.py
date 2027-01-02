@@ -389,6 +389,26 @@ def test_reviews_need_a_paid_finished_rental(rental):
     assert rental.call(rental.renter, 'POST', url, **review)[0] == 400
 
 
+def test_owner_reviews_the_renter_and_other_owners_see_it(rental, signup):
+    url = f'/api/bookings/{rental.id}/renter-review'
+    accept(rental)
+    assert rental.call(rental.owner, 'POST', url, rating=5)[0] == 400  # not over yet
+    rental.clock.day = date(2099, 3, 3)
+    assert rental.get(rental.owner)['can_review_renter'] is True
+    assert rental.call(rental.renter, 'POST', url, rating=5)[0] == 404
+    assert rental.call(rental.owner, 'POST', url, rating=6)[0] == 400
+    assert rental.call(rental.owner, 'POST', url, rating=4, text=' Kind and on time ')[0] == 201
+    assert rental.call(rental.owner, 'POST', url, rating=5)[0] == 400
+    booking = rental.get()  # the renter sees it too
+    assert (booking['renter_review']['rating'], booking['renter_review']['text']) == (4, 'Kind and on time')
+    assert booking['can_review_renter'] is False and booking['can_review'] is True
+    assert (booking['renter']['rating'], booking['renter']['review_count']) == (4, 1)
+    read = f'/api/bookings/{rental.id}/renter-reviews'
+    assert [r['text'] for r in rental.call(rental.owner, 'GET', read)[1]] == ['Kind and on time']
+    for who in (rental.renter, signup('stranger')):
+        assert rental.call(who, 'GET', read)[0] == 404
+
+
 def test_open_bookings_block_deletion(rental):
     accept(rental)
     assert rental.call(rental.owner, 'DELETE', f'/api/equipment/{rental.item}')[0] == 409

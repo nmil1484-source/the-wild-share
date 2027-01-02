@@ -23,6 +23,8 @@ import PhoneTabs from './components/PhoneTabs'
 import FlagDialog from './components/FlagDialog'
 import EquipmentCard from './components/EquipmentCard'
 import ListingPage from './components/ListingPage'
+import { Stars } from './components/Stars'
+import ReportPage from './components/ReportPage'
 import ReportDialog from './components/ReportDialog'
 import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, dateRange, money, useRentalFee } from './lib/bookings'
 import { categories } from './lib/categories'
@@ -571,7 +573,7 @@ function App() {
       <header className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
         <nav className="relative container mx-auto px-4 py-3 md:py-6 flex justify-between items-center">
           <h1 className="text-2xl font-bold">
-            <button type="button" className="flex items-center gap-2 cursor-pointer" onClick={() => setCurrentView('home')}><Mountain className="h-8 w-8" />The Wild Share</button>
+            <button type="button" className="flex items-center gap-2 cursor-pointer whitespace-nowrap" onClick={() => setCurrentView('home')}><Mountain className="h-8 w-8" />The Wild Share</button>
           </h1>
           <div className="flex gap-4 items-center">
             {user ? (
@@ -628,6 +630,9 @@ function App() {
                   <User className="h-5 w-5" />
                   <span>{user.first_name}</span>
                 </button>
+                <Button variant="ghost" className={`text-white hover:bg-white/20 hover:text-white ${user.is_admin ? 'xl:hidden' : ''}`} onClick={() => setCurrentView('report')}>
+                  Report
+                </Button>
                 {user.is_admin && (
                   <Button variant="outline" className="bg-transparent text-white border-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView('admin')}>
                     <Shield className="h-4 w-4 mr-2" />
@@ -957,6 +962,11 @@ function App() {
                           {booking.damage_status && booking.damage_status !== 'rejected' && (
                             <p className="text-sm">
                               <strong>Damage report:</strong> {money(booking.damage_amount)}, {booking.damage_status === 'charged' ? 'charged to your card' : 'under review, not charged'}. {booking.damage_note}
+                            </p>
+                          )}
+                          {booking.renter_review && (
+                            <p className="text-sm flex flex-wrap items-center gap-2">
+                              <strong>{booking.renter_review.reviewer_name} reviewed you:</strong> <Stars value={booking.renter_review.rating} /> {booking.renter_review.text}
                             </p>
                           )}
                           <Badge className={BOOKING_STATUS[booking.status]?.color}>
@@ -1360,6 +1370,11 @@ function App() {
           </div>
         )}
 
+        {currentView === 'report' && (
+          <ReportPage signedIn={!!user} onSignIn={() => setShowAuthDialog(true)} onReport={reportTo}
+            onView={(view) => { if (user) setCurrentView(view); else setShowAuthDialog(true) }} />
+        )}
+
         {currentView === 'contact' && (
           <div className="max-w-2xl mx-auto">
             <h2 className="text-4xl font-bold mb-6">Contact Us</h2>
@@ -1614,7 +1629,7 @@ function App() {
           </div>
         )}
 
-        {currentView === 'faq' && <HelpPage fee={fee} />}
+        {currentView === 'faq' && <HelpPage fee={fee} onReport={() => setCurrentView('report')} />}
 
         {currentView === 'pricing' && (
           <PricingPage 
@@ -1669,6 +1684,7 @@ function App() {
                 <li><button onClick={() => setCurrentView('contact')} className="hover:text-white transition-colors">Contact</button></li>
                 <li><button onClick={() => setCurrentView('terms')} className="hover:text-white transition-colors">Rental Terms</button></li>
                 <li><button onClick={() => setCurrentView('faq')} className="hover:text-white transition-colors">Help</button></li>
+                <li><button onClick={() => setCurrentView('report')} className="hover:text-white transition-colors">Report a Problem</button></li>
                 <li><button onClick={() => setCurrentView('terms-of-service')} className="hover:text-white transition-colors">Terms of Service</button></li>
                 <li><button onClick={() => setCurrentView('privacy-policy')} className="hover:text-white transition-colors">Privacy Policy</button></li>
               </ul>

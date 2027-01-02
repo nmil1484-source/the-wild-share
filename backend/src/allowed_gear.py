@@ -1,5 +1,6 @@
 """
-What may be listed. The site is for outdoor gear, not vehicles or household appliances.
+What may be listed. The site is for outdoor gear, not vehicles, household appliances or weapons.
+Gear that someone's life hangs on is out too: a hidden fault in a rented rope can kill.
 
 Only the listing's name is checked, and only for the thing being rented: "Jeep Wrangler" is
 refused, "Jeep roof rack" and "Roof tent for a Jeep" are fine. It stops honest mistakes.
@@ -18,6 +19,16 @@ APPLIANCES = r"""
     (?<!pressure\ )(?<!power\ )washers? | washing\ machines? | dish\ ?washers? | (?<!boot\ )(?<!glove\ )(?<!wader\ )dryers?
     | refrigerators? | fridges? | freezers? | (?:microwave|toaster)s? | (?:microwave\ |toaster\ )?ovens? | air\ conditioners? | vacuums? | vacuum\ cleaners?
 """
+WEAPONS = r"""
+    firearms? | (?:shot|hand|air|bb|pellet|machine)\ ?guns? | (?<!nerf\ )(?<!paintball\ )(?<!water\ )(?<!heat\ )(?<!glue\ )(?<!nail\ )(?<!massage\ )(?<!spray\ )(?<!grease\ )guns?
+    | (?:air\ )?rifles? | pistols? | revolvers? | ammo | ammunition | cross\ ?bows? | (?:compound|recurve|hunting)\ bows? | weapons?
+"""
+LIFE_SAFETY = r"""
+    climbing\ (?:ropes?|harness(?:es)?|gear|equipment|kits?|sets?|cams?|carabiners?|protection|helmets?) | belay\ devices? | rappell?ing\ (?:gear|kits?|equipment)
+    | scuba | (?:scuba|diving|dive)\ (?:gear|sets?|kits?|equipment|tanks?|regulators?|computers?|bcds?) | rebreathers?
+    | avalanche\ (?:beacons?|transceivers?|airbags?|air\ bags?|probes?|gear|kits?|packs?|backpacks?) | (?:child\ |baby\ |infant\ )?car\ seats? | booster\ seats?
+    | parachutes? | paragliders? | hang\ gliders? | wingsuits?
+"""
 # Words that make an "appliance" camping gear
 OUTDOOR = re.compile(r'\b(camp\w*|portable|outdoor|12 ?v(olt)?|solar|travel|car|rv|truck|dutch|pizza|backpack\w*)\b')
 # What comes after these describes the item: "tent for a truck", "kayak with car rack"
@@ -31,7 +42,7 @@ def _ends_with(words):
     return re.compile(rf'(?:^|(?<=\ ))(?:{words}){TRAILING}', re.VERBOSE)
 
 
-VEHICLE, APPLIANCE = _ends_with(VEHICLES), _ends_with(APPLIANCES)
+VEHICLE, APPLIANCE, WEAPON, SAFETY = map(_ends_with, (VEHICLES, APPLIANCES, WEAPONS, LIFE_SAFETY))
 
 MESSAGE = ('The Wild Share is for outdoor gear, so {} can\'t be listed. '
            'If this is something else, such as a rack or a cover, say so in the name.')
@@ -45,4 +56,9 @@ def name_problem(name):
             return MESSAGE.format('cars, motorcycles, motorboats and other motor vehicles')
         if APPLIANCE.search(part) and not OUTDOOR.search(part):
             return MESSAGE.format('household appliances')
+        if WEAPON.search(part):
+            return MESSAGE.format('guns, bows and other weapons')
+        if SAFETY.search(part):
+            return ('Climbing, scuba, avalanche and other gear that someone\'s life depends on can\'t be listed, '
+                    'because renters cannot tell if it has a hidden fault.')
     return None

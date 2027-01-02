@@ -85,6 +85,8 @@ export const reviewsAPI = {
   getEquipmentReviews: (equipmentId) => api.get(`/equipment/${equipmentId}/reviews`),
   getUserReviews: (userId) => api.get(`/users/${userId}/reviews`),
   getMyReviews: () => api.get('/my-reviews'),
+  reviewRenter: (bookingId, data) => api.post(`/bookings/${bookingId}/renter-review`, data),
+  getRenterReviews: (bookingId) => api.get(`/bookings/${bookingId}/renter-reviews`),
   canReview: (bookingId) => api.get(`/bookings/${bookingId}/can-review`),
 };
 

@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useAgreements } from '../lib/agreements'
 import { BookingAgreements, SignedAgreementsDialog } from './Agreement'
 import ReportDialog from './ReportDialog'
+import { RenterReviewsDialog, ReviewRenterDialog } from './RenterReviews'
+import { Rating, Stars } from './Stars'
 import { BOOKING_STATUS, contactLine, dateRange, errorText, money } from '../lib/bookings'
 
 const ACTIONS = {
@@ -45,6 +47,8 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
   const [damaged, setDamaged] = useState(null)
   const [accepting, setAccepting] = useState(null)
   const [signed, setSigned] = useState(null)
+  const [reading, setReading] = useState(null)
+  const [reviewing, setReviewing] = useState(null)
   const hasAgreements = Boolean(useAgreements().rental)
 
   const update = async (booking, action) => {
@@ -75,12 +79,18 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             </div>
           </CardHeader>
           <CardContent className="text-sm space-y-1">
-            <p><strong>Renter:</strong> {booking.renter?.name}{booking.renter?.is_identity_verified && ' (ID verified)'}</p>
+            <p className="flex flex-wrap items-center gap-x-2">
+              <span><strong>Renter:</strong> {booking.renter?.name}{booking.renter?.is_identity_verified && ' (ID verified)'}</span>
+              {booking.renter?.review_count > 0
+                ? <button type="button" className="underline" onClick={() => setReading(booking)}><Rating value={booking.renter.rating} count={booking.renter.review_count} /></button>
+                : <span className="text-muted-foreground">No reviews from owners yet</span>}
+            </p>
             {booking.renter?.email && <p><strong>Contact:</strong> {contactLine(booking.renter)}</p>}
             <p><strong>Renter pays:</strong> {money(booking.total_cost)}{booking.refund_amount > 0 && `, refunded ${money(booking.refund_amount)}`}</p>
             <p><strong>You receive:</strong> {money(booking.owner_payout)} after the {booking.fee_percent}% service fee{payoutNote(booking)}</p>
             {booking.deposit_amount > 0 && <p><strong>Damage limit:</strong> up to {money(booking.deposit_amount)} for approved damage</p>}
             {booking.problem_status === 'open' && <p className="text-amber-700">The renter reported a problem, so your payout is on hold: {booking.problem_note}</p>}
+            {booking.renter_review && <p className="flex flex-wrap items-center gap-2"><strong>Your review:</strong> <Stars value={booking.renter_review.rating} /> {booking.renter_review.text}</p>}
             {booking.damage_status && <p><strong>Damage report:</strong> {money(booking.damage_amount)}, {DAMAGE_STATUS[booking.damage_status]}</p>}
           </CardContent>
           <CardFooter className="flex gap-2 flex-wrap">
@@ -92,6 +102,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             ))}
             <Button size="sm" variant="outline" onClick={() => onMessage(booking.equipment, booking.renter)}>Message Renter</Button>
             {hasAgreements && booking.status !== 'pending' && <Button size="sm" variant="outline" onClick={() => setSigned(booking)}>Agreements</Button>}
+            {booking.can_review_renter && <Button size="sm" onClick={() => setReviewing(booking)}>Review Renter</Button>}
             {canReportDamage(booking) && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setDamaged(booking)}>Report Damage</Button>
             )}
@@ -118,6 +129,8 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
           </section>
         )
       })}
+      {reading && <RenterReviewsDialog booking={reading} onClose={() => setReading(null)} />}
+      {reviewing && <ReviewRenterDialog booking={reviewing} onClose={() => setReviewing(null)} onSent={() => { setReviewing(null); onChange() }} />}
       {signed && <SignedAgreementsDialog booking={signed} onClose={() => setSigned(null)} />}
       {accepting && (
         <Dialog open onOpenChange={(open) => { if (!open) setAccepting(null) }}>

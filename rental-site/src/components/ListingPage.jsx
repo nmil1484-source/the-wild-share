@@ -251,6 +251,7 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={share}><Share2 className="h-4 w-4 mr-2" />{copied ? 'Link copied' : 'Share'}</Button>
           <SaveButton item={item} />
+          {!isOwner && <Button variant="outline" size="sm" onClick={() => onReport({ equipment_id: item.id, name: item.name })}><Flag className="h-4 w-4 mr-2" />Report</Button>}
         </div>
       </div>
 

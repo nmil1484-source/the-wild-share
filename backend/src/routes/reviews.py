@@ -4,6 +4,7 @@ from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.booking import Booking
 from src.models.review import Review
+from src.models.renter_review import RenterReview
 
 reviews_bp = Blueprint('reviews', __name__)
 
@@ -67,6 +68,44 @@ def create_review(booking_id):
         'message': 'Review submitted successfully',
         'review': new_review.to_dict()
     }), 201
+
+
+def find_owned_booking(booking_id):
+    booking = db.session.get(Booking, booking_id)
+    return booking if booking and booking.equipment.owner_id == int(get_jwt_identity()) else None
+
+
+@reviews_bp.route('/bookings/<int:booking_id>/renter-review', methods=['POST'])
+@jwt_required()
+def review_renter(booking_id):
+    """The owner reviews the renter, once the rental is over"""
+    booking = find_owned_booking(booking_id)
+    if not booking:
+        return jsonify({'error': 'Booking not found'}), 404
+    data = request.get_json()
+    rating, text = data.get('rating'), data.get('text')
+    if type(rating) is not int or not 1 <= rating <= 5:
+        return jsonify({'error': 'Choose 1 to 5 stars'}), 400
+    if booking.renter_review:
+        return jsonify({'error': 'You already reviewed this renter'}), 400
+    if not booking.is_paid_and_over:
+        return jsonify({'error': 'You can review the renter once the rental is over'}), 400
+    review = RenterReview(booking=booking, reviewer_id=booking.equipment.owner_id, renter_id=booking.renter_id, rating=rating,
+                          text=text.strip()[:2000] if isinstance(text, str) else None)
+    db.session.add(review)
+    db.session.commit()
+    return jsonify({'review': review.to_dict()}), 201
+
+
+@reviews_bp.route('/bookings/<int:booking_id>/renter-reviews', methods=['GET'])
+@jwt_required()
+def get_renter_reviews(booking_id):
+    """What other owners said about this renter, for an owner they sent a request to"""
+    booking = find_owned_booking(booking_id)
+    if not booking or booking.status == 'unpaid':
+        return jsonify({'error': 'Booking not found'}), 404
+    reviews = RenterReview.query.filter_by(renter_id=booking.renter_id).order_by(RenterReview.id.desc()).limit(50)
+    return jsonify([review.to_dict() for review in reviews]), 200
 
 
 @reviews_bp.route('/equipment/<int:equipment_id>/reviews', methods=['GET'])

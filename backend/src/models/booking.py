@@ -59,6 +59,7 @@ class Booking(db.Model):
         return bool(self.paid_at) and self.status in ('confirmed', 'active', 'completed')
 
     def to_dict(self, show_contact=None):
+        from src.models.renter_review import RenterReview
         from src.rental_payments import owner_payout, payout_date, refund_due
         if show_contact is None:
             show_contact = self.contact_is_shared
@@ -88,14 +89,20 @@ class Booking(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'equipment': self.equipment.to_dict() if self.equipment else None,
             'pickup_address': self.equipment.pickup_address if self.equipment and show_contact else None,
-            'renter': self._person(self.renter, show_contact) if self.renter else None,
+            'renter': {**self._person(self.renter, show_contact), **RenterReview.summary(self.renter_id)} if self.renter else None,
             'owner': self._person(self.equipment.owner, show_contact) if self.equipment else None,
             'can_review': self.can_review,
-            'has_review': bool(self.review)
+            'has_review': bool(self.review),
+            'can_review_renter': self.is_paid_and_over and not self.renter_review,
+            'renter_review': self.renter_review.to_dict() if self.renter_review else None
         }
+
+    @property
+    def is_paid_and_over(self):
+        over = self.status == 'completed' or (self.status in ('confirmed', 'active') and self.end_date <= today())
+        return bool(self.paid_at) and over
 
     @property
     def can_review(self):
         """Only a rental paid on the site can be reviewed, once it is over"""
-        over = self.status == 'completed' or (self.status in ('confirmed', 'active') and self.end_date <= today())
-        return bool(self.paid_at) and over and not self.review
+        return self.is_paid_and_over and not self.review

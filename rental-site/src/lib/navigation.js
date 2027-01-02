@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 
-const VIEWS = ['browse', 'pricing', 'bookings', 'saved', 'messages', 'equipment', 'profile', 'admin', 'about', 'contact', 'terms', 'faq', 'terms-of-service', 'privacy-policy']
+const VIEWS = ['browse', 'pricing', 'bookings', 'saved', 'messages', 'equipment', 'profile', 'admin', 'about', 'contact', 'report', 'terms', 'faq', 'terms-of-service', 'privacy-policy']
 
 export const PRIVATE_VIEWS = ['bookings', 'saved', 'messages', 'equipment', 'profile', 'admin']
 

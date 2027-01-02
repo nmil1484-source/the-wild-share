@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge.jsx'
 import { Button } from '@/components/ui/button.jsx'
 import { Card, CardContent } from '@/components/ui/card.jsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.jsx'
-import { Mountain, Plus } from 'lucide-react'
+import { CalendarDays, Mountain, Package, Plus } from 'lucide-react'
 import EquipmentForm from './EquipmentForm'
 import OwnerBookings from './OwnerBookings'
 import OwnerPayouts from './OwnerPayouts'
@@ -11,6 +11,8 @@ import PhoneSharing from './PhoneSharing'
 import { Rating } from './Stars'
 import { bookingsAPI, equipmentAPI } from '../lib/api'
 import { dateText, errorText, money } from '../lib/bookings'
+
+const TAB_STYLE = 'h-auto justify-start gap-3 rounded-xl border-2 border-slate-200 bg-white p-4 cursor-pointer hover:border-emerald-300 data-[state=active]:border-emerald-600 data-[state=active]:bg-emerald-50'
 
 const total = (bookings) => money(bookings.reduce((sum, booking) => sum + booking.owner_payout, 0))
 
@@ -113,9 +115,19 @@ export default function OwnerDashboard({ user, onUserChange, listings, fee, onLi
 
       {bookings && (
         <Tabs value={tab || (bookings.length > 0 ? 'bookings' : 'listings')} onValueChange={setTab}>
-          <TabsList className="mb-4">
-            <TabsTrigger value="bookings">Bookings{waiting ? ` (${waiting} new)` : ''}</TabsTrigger>
-            <TabsTrigger value="listings">Listings ({listings.length})</TabsTrigger>
+          <TabsList className="mb-6 grid items-stretch h-auto md:h-auto w-full grid-cols-2 gap-3 bg-transparent p-0">
+            {[
+              ['bookings', CalendarDays, 'Bookings', waiting ? `${waiting} new to answer` : 'Requests and rentals of your gear', waiting],
+              ['listings', Package, 'Listings', `${listings.length} ${listings.length === 1 ? 'item' : 'items'} you rent out`],
+            ].map(([id, Icon, title, note, count]) => (
+              <TabsTrigger key={id} value={id} className={TAB_STYLE}>
+                <Icon className="size-6 text-emerald-600" />
+                <span className="min-w-0 text-left whitespace-normal">
+                  <span className="flex items-center gap-2 text-lg font-bold">{title}{count > 0 && <span className="rounded-full bg-red-500 px-2 text-xs leading-5 text-white" aria-hidden="true">{count}</span>}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">{note}</span>
+                </span>
+              </TabsTrigger>
+            ))}
           </TabsList>
           <TabsContent value="bookings">
             <PhoneSharing user={user} onSaved={onUserChange} />

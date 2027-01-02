@@ -41,6 +41,7 @@ const topics = (fee) => [
     ]],
     ['What can\'t I list?', [
       'Motor vehicles, such as cars, trucks, motorcycles, dirt bikes, ATVs, snowmobiles, jet skis, motorboats and RVs. Household appliances, such as washers, refrigerators and ovens.',
+      'Weapons, such as guns, ammunition, bows and crossbows. Gear that someone\'s life depends on, such as climbing ropes and harnesses, scuba gear, avalanche beacons, paragliders and child car seats.',
       'Gear that goes with them is fine, such as a bike rack or a roof tent. So are camping versions, such as a camp stove or a 12-volt fridge, and electric bicycles.',
       'If you see something that should not be here, press "Report" on the listing. We remove listings that break this rule.',
     ]],
@@ -85,7 +86,8 @@ const topics = (fee) => [
   ]],
   ['Your account', [
     ['Who can leave reviews?', [
-      'Only people who rented and paid on the site, once the rental is over. That way every review is from a real rental.',
+      'Both sides of a rental that was paid on the site, once it is over. That way every review is from a real rental.',
+      'Renters review the gear and the owner, and everyone can read it. Owners review the renter. The renter can read it, and so can owners they send a request to.',
     ]],
     ['I forgot my password', [
       'Press "Sign In", then "Forgot password?". We email you a link that works for 15 minutes. Check your spam folder if you don\'t see it.',
@@ -99,7 +101,7 @@ const topics = (fee) => [
   ]],
 ]
 
-export default function HelpPage({ fee }) {
+export default function HelpPage({ fee, onReport }) {
   const [search, setSearch] = useState('')
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = topics(fee)
@@ -132,7 +134,7 @@ export default function HelpPage({ fee }) {
       ))}
       {shown.length === 0 && <p className="text-muted-foreground">Nothing matches. Try another word, or write to us.</p>}
       <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
-        Still stuck? Email <a className="underline font-medium" href={`mailto:${SUPPORT}`}>{SUPPORT}</a>. If it is about a rental, tell us the item and dates.
+        Still stuck? Email <a className="underline font-medium" href={`mailto:${SUPPORT}`}>{SUPPORT}</a>. If it is about a rental, tell us the item and dates. To report a listing, a person or a rental, go to <button type="button" className="underline font-medium" onClick={onReport}>Report a Problem</button>.
       </p>
     </div>
   )
