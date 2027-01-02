@@ -109,6 +109,8 @@ def run():
             if email:
                 print(f'Booking {booking_id}: {email}')
                 send_booking_email(booking, email)
+                if email == 'requested':
+                    send_booking_email(booking, 'request_receipt')
                 if email == 'confirmed':
                     send_signed_agreements(booking)
         except Exception as e:

@@ -63,6 +63,16 @@ BOOKING_EMAILS = {
         'renter', 'Booking Request Expired',
         'The owner did not answer in time. The hold on your card was released, and you were not charged.'),
     'cancelled_by_renter': ('owner', 'Booking Cancelled', 'The renter cancelled this booking.'),
+    'cancelled_receipt': (
+        'renter', 'You Cancelled Your Booking',
+        'Your booking is cancelled. If a refund is shown below, it goes back to your card, usually within 5 to 10 business days.'),
+    'request_receipt': (
+        'renter', 'Booking Request Sent',
+        'The owner has 24 hours to answer. Your card is on hold for the rental price, and you are charged only if the owner accepts. '
+        'We will email you either way.'),
+    'request_cancelled': (
+        'renter', 'Booking Request Cancelled',
+        'Your request is cancelled. The hold on your card was released, and you were not charged.'),
     'cancelled_by_owner': (
         'renter', 'Booking Cancelled',
         'The owner cancelled this booking. Any payment is refunded in full to your card, usually within 5 to 10 business days.'),
