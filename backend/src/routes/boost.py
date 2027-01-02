@@ -37,6 +37,11 @@ BOOST_PRICING = {
     }
 }
 
+def boosts_on():
+    """Not for sale until the site has enough visitors to make one worth buying. Boosts already bought keep working."""
+    return os.environ.get('BOOSTS_ON', '').lower() == 'true'
+
+
 @boost_bp.route('/pricing', methods=['GET'])
 def get_boost_pricing():
     """Get boost pricing options"""
@@ -48,6 +53,8 @@ def get_boost_pricing():
 @jwt_required()
 def purchase_boost():
     """Create Stripe checkout session for boost purchase"""
+    if not boosts_on():
+        return jsonify({'error': 'Boosts are not for sale yet'}), 400
     user_id = int(get_jwt_identity())
     user = User.query.get(user_id)
     

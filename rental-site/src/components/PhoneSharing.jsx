@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { authAPI } from '../lib/api'
-import { errorText } from '../lib/bookings'
+import { errorText, phoneText } from '../lib/bookings'
 
 /** An owner's choice: does a renter get their phone number once a booking is accepted? */
 export default function PhoneSharing({ user, onSaved }) {
@@ -42,7 +42,7 @@ export default function PhoneSharing({ user, onSaved }) {
         <span>
           <strong>Share my phone number after I accept a booking</strong>
           <span className="block text-muted-foreground">
-            {user.phone ? `Only the renter you accepted sees ${user.phone}.` : 'Only the renter you accepted sees it.'} They always get your email address, and can message you here.
+            {user.phone ? `Only the renter you accepted sees ${phoneText(user.phone)}.` : 'Only the renter you accepted sees it.'} They can always message you here. Your email address stays private.
           </span>
         </span>
       </label>

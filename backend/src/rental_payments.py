@@ -24,7 +24,7 @@ from src.site_time import today
 stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', 'sk_test_placeholder')
 
 # Banks release a card hold after about 7 days, so stop before that
-HOLD_DAYS = 6
+REQUEST_HOURS = 24  # how long an owner has to answer
 UNPAID_DAYS = 1
 DAMAGE_REPORT_DAYS = 14
 LATE_FEE_RATE = 1.5  # times the daily price, for each day after the return date
@@ -107,6 +107,20 @@ def start_hold(booking):
         setup_future_usage='off_session')
     booking.payment_intent_id = intent.id
     return intent
+
+
+def refuse_prepaid_card(booking, intent):
+    """
+    Let go of a held prepaid card, and return True. It may be empty by the time a damage or late charge is approved.
+    The renter can then start again with another card. The caller commits.
+    """
+    if intent is None or intent.status != 'requires_capture' or not intent.payment_method:
+        return False
+    if stripe.PaymentMethod.retrieve(intent.payment_method).card.funding != 'prepaid':
+        return False
+    stripe.PaymentIntent.cancel(intent.id)
+    booking.payment_intent_id = None
+    return True
 
 
 def release_hold(booking):

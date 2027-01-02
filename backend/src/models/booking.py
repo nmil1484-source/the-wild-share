@@ -57,26 +57,30 @@ class Booking(db.Model):
     def __repr__(self):
         return f'<Booking {self.id}>'
 
-    def _person(self, user, show_contact):
+    def _person(self, user, show_contact, show_email):
         person = {
             'id': user.id,
             'name': f"{user.first_name} {user.last_name}" if show_contact else user.public_name,
-            'is_identity_verified': user.is_identity_verified
+            'is_identity_verified': user.is_identity_verified,
+            'member_since': user.created_at.date().isoformat() if user.created_at else None
         }
         if show_contact:
             # Owners choose whether renters see their number. They always see the renter's.
             hidden = user.id != self.renter_id and not user.share_phone
-            person.update(email=user.email, phone=None if hidden else user.phone)
+            person.update(phone=None if hidden else user.phone)
+        if show_email:
+            person.update(email=user.email)
         return person
 
     @property
     def contact_is_shared(self):
-        """Renter and owner get each other's contact details once a request is accepted and paid"""
+        """Renter and owner get the address and phone numbers once a request is accepted and paid"""
         return bool(self.paid_at) and self.status in ('confirmed', 'active', 'completed')
 
     def to_dict(self, show_contact=None):
         from src.models.renter_review import RenterReview
         from src.rental_payments import owner_payout, payout_date, refund_due
+        show_email = bool(show_contact)  # only for admins, so people keep messaging on the site
         if show_contact is None:
             show_contact = self.contact_is_shared
         return {
@@ -101,6 +105,8 @@ class Booking(db.Model):
             'damage_status': self.damage_status,
             'damage_amount': self.damage_amount,
             'damage_note': self.damage_note,
+            'owner_photo_stage': self.owner_photo_stage,
+            'pickup_photos_from': (self.start_date - timedelta(days=1)).isoformat(),
             'renter_photo_stage': self.renter_photo_stage,
             'is_missing': self.is_missing,
             'damage_answer': self.damage_answer,
@@ -120,8 +126,8 @@ class Booking(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'equipment': self.equipment.to_dict() if self.equipment else None,
             'pickup_address': self.equipment.pickup_address if self.equipment and show_contact else None,
-            'renter': {**self._person(self.renter, show_contact), **RenterReview.summary(self.renter_id)} if self.renter else None,
-            'owner': self._person(self.equipment.owner, show_contact) if self.equipment else None,
+            'renter': {**self._person(self.renter, show_contact, show_email), **RenterReview.summary(self.renter_id)} if self.renter else None,
+            'owner': self._person(self.equipment.owner, show_contact, show_email) if self.equipment else None,
             'can_review': self.can_review,
             'has_review': bool(self.review),
             'can_review_renter': self.is_paid_and_over and not self.renter_review,
@@ -140,6 +146,13 @@ class Booking(db.Model):
     @property
     def is_missing(self):
         return self.status == 'active' and today() >= self.due_back + timedelta(days=self.LATE_DAYS_MAX)
+
+    @property
+    def owner_photo_stage(self):
+        """Which photos the owner can add now: pickup, return or None"""
+        if self.status == 'confirmed':
+            return 'pickup' if today() >= self.start_date - timedelta(days=1) else None
+        return 'return' if self.status in ('active', 'completed') and today() <= self.due_back + timedelta(days=14) else None
 
     @property
     def renter_photo_stage(self):

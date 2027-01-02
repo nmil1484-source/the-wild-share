@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { bookingsAPI } from '../lib/api'
-import { errorText } from '../lib/bookings'
+import { dateText, errorText } from '../lib/bookings'
 
 /** An owner agrees to a later return date */
 export default function ExtendDialog({ booking, onClose, onSent }) {
@@ -31,7 +31,7 @@ export default function ExtendDialog({ booking, onClose, onSent }) {
         <DialogHeader>
           <DialogTitle>Give More Time</DialogTitle>
           <DialogDescription>
-            It is due back on {booking.due_back}. Late fees will count from the new date, and we email the renter. The extra days are free. To be paid for them, ask the renter to send a new request instead.
+            It is due back on {dateText(booking.due_back)}. Late fees will count from the new date, and we email the renter. The extra days are free. To be paid for them, ask the renter to send a new request instead.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">

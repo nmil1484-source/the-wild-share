@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { X } from 'lucide-react'
+import { Camera, X } from 'lucide-react'
 import { Button } from '@/components/ui/button.jsx'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog.jsx'
-import { Input } from '@/components/ui/input.jsx'
-import { Label } from '@/components/ui/label.jsx'
 import { addConditionPhotos } from '../lib/photos'
 import { errorText } from '../lib/bookings'
 
@@ -54,7 +52,7 @@ export function PhotoPicker({ id, label, files, onChange }) {
 
   return (
     <div>
-      <Label htmlFor={id}>{label} ({files.length} of {MAX_AT_ONCE})</Label>
+      <p className="text-sm font-medium">{label} ({files.length} of {MAX_AT_ONCE})</p>
       {urls.length > 0 && (
         <ul className="grid grid-cols-5 gap-2 my-2">
           {urls.map((url, index) => (
@@ -67,10 +65,14 @@ export function PhotoPicker({ id, label, files, onChange }) {
         </ul>
       )}
       {files.length < MAX_AT_ONCE && (
-        <Input id={id} type="file" accept="image/*" multiple className="cursor-pointer" onChange={(e) => {
-          onChange([...files, ...e.target.files].slice(0, MAX_AT_ONCE))
-          e.target.value = ''
-        }} />
+        <label className="mt-1 flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-emerald-300 bg-emerald-50 p-4 text-sm font-medium text-emerald-900 hover:bg-emerald-100 focus-within:ring-2 focus-within:ring-emerald-600">
+          <Camera className="h-6 w-6" />
+          {files.length ? 'Add more photos' : 'Take or choose photos'}
+          <input id={id} type="file" accept="image/*" multiple className="sr-only" aria-label={label} onChange={(e) => {
+            onChange([...files, ...e.target.files].slice(0, MAX_AT_ONCE))
+            e.target.value = ''
+          }} />
+        </label>
       )}
     </div>
   )

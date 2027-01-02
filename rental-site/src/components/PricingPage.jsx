@@ -1,407 +1,114 @@
-import React from 'react'
-import { Check, Zap, TrendingUp, Home, Gift } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { feeText, useRentalFee } from '../lib/bookings'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button.jsx'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx'
+import { Input } from '@/components/ui/input.jsx'
+import { Label } from '@/components/ui/label.jsx'
+import { feeText, money, useBoostsOn, useRentalFee } from '../lib/bookings'
 
-const PricingPage = ({ user, onViewChange, onBoostClick }) => {
-  const fee = useRentalFee()
-  const boostOptions = [
-    {
-      id: 'boost_7_days',
-      name: 'Boost 7 Days',
-      price: 2.99,
-      icon: Zap,
-      color: 'text-emerald-600',
-      bgColor: 'bg-emerald-50',
-      borderColor: 'border-emerald-500',
-      features: [
-        'Top of search results for 7 days',
-        'Labeled Promoted',
-        'Good for a new listing or a free weekend'
-      ]
-    },
-    {
-      id: 'boost_30_days',
-      name: 'Boost 30 Days',
-      price: 9.99,
-      icon: TrendingUp,
-      color: 'text-emerald-600',
-      bgColor: 'bg-emerald-50',
-      borderColor: 'border-emerald-500',
-      features: [
-        'Top of search results for 30 days',
-        'Labeled Promoted',
-        'The lowest price per day'
-      ]
-    },
-    {
-      id: 'homepage_featured',
-      name: 'Homepage Featured',
-      price: 19.99,
-      icon: Home,
-      color: 'text-teal-600',
-      bgColor: 'bg-teal-50',
-      borderColor: 'border-teal-500',
-      features: [
-        'First on the homepage for 7 days, labeled Promoted',
-        'Seen by everyone who opens the site',
-        'Good for something special'
-      ]
-    }
-  ]
+const BOOSTS = [
+  ['boost_7_days', 'Boost 7 Days', 2.99, 'Top of search results for 7 days'],
+  ['boost_30_days', 'Boost 30 Days', 9.99, 'Top of search results for 30 days'],
+  ['homepage_featured', 'Homepage Featured', 19.99, 'First on the home page for 7 days'],
+]
 
+const questions = (fee) => [
+  ['What if the renter cancels at the last minute?',
+    'If they cancel the day before pickup, they get half back. On the pickup day or later, they get nothing back. You are paid from what we keep, minus the service fee.'],
+  ['What if my gear comes back damaged?',
+    'Report it within 14 days of the return date, with photos. The renter gets 2 days to give their side. We compare the photos from before and after, and charge the renter\'s card for what we approve, up to the damage limit you set.'],
+  ['What if the renter\'s card is declined for damage?',
+    'We can try the card again, and we keep the photos and the record of the rental. But we are not an insurer and do not pay for damage ourselves, so you may have to claim the money from the renter directly. To lower the risk, we refuse prepaid cards, and check the ID of anyone who rents gear with a damage limit over $500.'],
+  ['What does the service fee pay for?',
+    `Card processing, payouts, support and running the site. It is ${feeText(fee)}, and you only pay it when an item rents.`],
+  ['Do I owe tax on what I earn?',
+    'Rental income is usually taxable, so keep a record of it. Ask a tax professional about your own case.'],
+  ['How do reviews work?',
+    'Only people who rented through the site can leave one, and both sides can review each other.'],
+]
+
+function Example({ fee }) {
+  const [price, setPrice] = useState('50')
+  const [days, setDays] = useState('2')
+  const total = Math.max(0, Number(price) || 0) * Math.max(0, Math.floor(Number(days)) || 0)
+  const ours = Math.round(total * (fee ?? 0)) / 100
   return (
-    <div>
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-12 md:mb-16">
-          <div className="inline-flex items-center gap-2 bg-emerald-100 text-emerald-800 px-6 py-2 rounded-full font-semibold mb-6">
-            <Gift className="w-5 h-5" />
-            <span>Free to Join and List</span>
+    <Card>
+      <CardHeader><CardTitle className="text-xl">If you own gear</CardTitle></CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label htmlFor="example_price">Price per day ($)</Label>
+            <Input id="example_price" type="number" inputMode="decimal" min="1" value={price} onChange={(e) => setPrice(e.target.value)} />
           </div>
-          
-          <h1 className="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
-            List for Free, Boost When You Want
-          </h1>
-          <p className="text-xl text-gray-600 mb-6 max-w-3xl mx-auto">
-            Create unlimited listings at no cost. Boost a listing to the top when you want more renters to see it. 
-            No subscriptions and no hidden costs. When an item rents, {feeText(fee)} comes out of your payout.
-          </p>
-          
-          <div className="grid md:grid-cols-3 gap-4 max-w-4xl mx-auto mb-8">
-            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-emerald-500">
-              <Check className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-              <h3 className="font-semibold mb-1">Unlimited Listings</h3>
-              <p className="text-sm text-gray-600">List as many items as you want, forever free</p>
-            </div>
-            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-emerald-500">
-              <Check className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-              <h3 className="font-semibold mb-1">{fee === null ? 'Small Service Fee' : `${fee}% Service Fee`}</h3>
-              <p className="text-sm text-gray-600">Taken from your payout, only when an item rents</p>
-            </div>
-            <div className="bg-white p-6 rounded-lg shadow-sm border-2 border-emerald-500">
-              <Check className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-              <h3 className="font-semibold mb-1">Boost When You Want</h3>
-              <p className="text-sm text-gray-600">Boost individual listings when you need visibility</p>
-            </div>
+          <div>
+            <Label htmlFor="example_days">Days rented</Label>
+            <Input id="example_days" type="number" inputMode="numeric" min="1" value={days} onChange={(e) => setDays(e.target.value)} />
           </div>
         </div>
-
-        {/* What's Free Section */}
-        <div className="mb-16">
-          <h2 className="text-3xl font-bold text-center mb-8">Included With Every Free Account</h2>
-          <Card className="max-w-4xl mx-auto">
-            <CardContent className="pt-6">
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Unlimited Listings</p>
-                      <p className="text-sm text-gray-600">List as much gear as you want</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Full Messaging</p>
-                      <p className="text-sm text-gray-600">Chat with renters unlimited</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Profile Reviews</p>
-                      <p className="text-sm text-gray-600">Only from rentals paid on the site</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Damage Cover</p>
-                      <p className="text-sm text-gray-600">The renter&apos;s card is on file, up to your damage limit</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Your Own Damage Limit</p>
-                      <p className="text-sm text-gray-600">You set it, and we charge it only for damage we approve</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Secure Payments</p>
-                      <p className="text-sm text-gray-600">We collect by card and pay you the day after pickup</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Calendar Management</p>
-                      <p className="text-sm text-gray-600">Track bookings easily</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Check className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Clear Payouts</p>
-                      <p className="text-sm text-gray-600">See what you receive before you accept</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Boost Options */}
-        <div className="mb-16">
-          <h2 className="text-3xl font-bold text-center mb-4">Boost Your Listings When You Need Visibility</h2>
-          <p className="text-center text-gray-600 mb-8 max-w-2xl mx-auto">
-            Your listings are always visible. Boost them to the top of search results when you want more bookings.
-          </p>
-          
-          <div className="grid md:grid-cols-3 gap-8">
-            {boostOptions.map((option) => {
-              const Icon = option.icon
-
-              return (
-                <Card 
-                  key={option.id}
-                  className={`relative shadow-lg ${option.borderColor} transition-all hover:shadow-2xl`}
-                >
-                  <CardHeader className={`${option.bgColor} rounded-t-lg`}>
-                    <div className="flex items-center gap-3 mb-2">
-                      <Icon className={`w-8 h-8 ${option.color}`} />
-                      <CardTitle className="text-2xl">{option.name}</CardTitle>
-                    </div>
-                    
-                    <div className="mt-6">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-5xl font-bold">${option.price}</span>
-                        <span className="text-gray-600">one-time</span>
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="pt-6">
-                    <ul className="space-y-3">
-                      {option.features.map((feature, index) => (
-                        <li key={index} className="flex items-start gap-3">
-                          <Check className="w-5 h-5 flex-shrink-0 mt-0.5 text-emerald-600" />
-                          <span className="text-sm text-gray-600">{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-
-                  <CardFooter>
-                    <Button
-                      onClick={() => {
-                        if (!user) {
-                          alert('Please sign in to boost listings')
-                          return
-                        }
-                        if (onBoostClick) {
-                          onBoostClick(option.id)
-                        }
-                      }}
-                      className={`w-full ${
-                        option.id === 'boost_7_days'
-                          ? 'bg-emerald-600 hover:bg-emerald-700'
-                          : option.id === 'boost_30_days'
-                          ? 'bg-emerald-600 hover:bg-emerald-700'
-                          : 'bg-teal-600 hover:bg-teal-700'
-                      }`}
-                    >
-                      Boost a Listing
-                    </Button>
-                  </CardFooter>
-                </Card>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* How It Works */}
-        <div className="mb-16">
-          <h2 className="text-3xl font-bold text-center mb-8">How It Works</h2>
-          <div className="grid md:grid-cols-4 gap-6 max-w-5xl mx-auto">
-            <Card>
-              <CardHeader>
-                <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-emerald-600">1</span>
-                </div>
-                <CardTitle className="text-lg">List Your Gear</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-600">
-                  Create unlimited listings for free. Add photos, descriptions, and pricing.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-emerald-600">2</span>
-                </div>
-                <CardTitle className="text-lg">Get Bookings</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-600">
-                  Renters find your gear, message you, and book. We pay you the day after pickup.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="w-12 h-12 bg-teal-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-teal-600">3</span>
-                </div>
-                <CardTitle className="text-lg">Boost When Needed</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-600">
-                  Want more visibility? Boost your listing to the top for just a few dollars.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="w-12 h-12 bg-teal-100 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl font-bold text-teal-600">4</span>
-                </div>
-                <CardTitle className="text-lg">Earn More</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-600">
-                  Boosts are one-time payments. There is no subscription, so you pay only when you want one.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-        {/* FAQ Section */}
-        <div className="max-w-3xl mx-auto mb-16">
-          <h2 className="text-3xl font-bold text-center mb-8">Frequently Asked Questions</h2>
-          
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Is it really completely free to list?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-600">
-                  Yes! You can create unlimited listings, message renters and get reviews 
-                  completely free. You pay {feeText(fee)} only when an item rents, and boosts are optional.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Do you take a percentage of my earnings?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-600">
-                  Yes, {feeText(fee)} on each rental. It covers card processing and support, and it comes out of your payout. 
-                  You see the exact amount you will receive before you accept a request.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">When should I boost my listing?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-600">
-                  Boost when you want more bookings! Great times to boost: new listings, slow seasons, 
-                  high-value items, or when you have availability and want to fill it quickly.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">How much more visibility do boosted listings get?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-600">
-                  Boosted listings appear at the top of search results with a Promoted label. 
-                  Homepage featured listings get even more exposure, appearing on the homepage to all visitors.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Can I boost multiple listings?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-600">
-                  Absolutely! You can boost as many listings as you want. Each boost is independent, 
-                  so you can boost different items for different durations based on your needs.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">What happens when my boost expires?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-600">
-                  Your listing returns to normal search results. It's still visible and bookable, 
-                  just not at the top. You can boost it again anytime if you want more visibility.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-        {/* CTA Section */}
-        <div className="text-center">
-          <Card className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-none">
-            <CardContent className="py-12">
-              <h2 className="text-3xl font-bold mb-4">Start Listing for Free Today</h2>
-              <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
-                Earn money from the gear sitting in your garage. 
-                No subscription needed.
-              </p>
-              <div className="flex flex-wrap gap-4 justify-center">
-                <Button 
-                  onClick={() => onViewChange('equipment')}
-                  size="lg"
-                  className="bg-white text-emerald-600 hover:bg-gray-100"
-                >
-                  List Your First Item Free
-                </Button>
-                <Button 
-                  onClick={() => onViewChange('browse')}
-                  size="lg"
-                  variant="outline"
-                  className="bg-transparent border-white text-white hover:bg-white/10 hover:text-white"
-                >
-                  Browse Equipment
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
+        <dl className="space-y-1" aria-live="polite">
+          <div className="flex justify-between"><dt>Renter pays</dt><dd>{money(total)}</dd></div>
+          <div className="flex justify-between text-muted-foreground"><dt>Service fee{fee !== null && ` (${fee}%)`}</dt><dd>{fee === null ? '...' : `-${money(ours)}`}</dd></div>
+          <div className="flex justify-between border-t pt-2 text-xl font-bold text-emerald-700"><dt>You keep</dt><dd>{fee === null ? '...' : money(total - ours)}</dd></div>
+        </dl>
+        <p className="text-sm text-muted-foreground">We send your money the day after pickup.</p>
+      </CardContent>
+    </Card>
   )
 }
 
-export default PricingPage
+export default function PricingPage({ onBoostClick, onBrowse, onList }) {
+  const fee = useRentalFee()
+  const boostsOn = useBoostsOn()
+  return (
+    <div className="mx-auto max-w-5xl space-y-12">
+      <div className="text-center">
+        <h1 className="text-3xl md:text-4xl font-bold">Free to list. {fee === null ? 'A small fee' : `${fee}%`} when it rents.</h1>
+        <p className="mt-3 text-lg text-muted-foreground">Renters pay the listed price and nothing on top.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700" onClick={onList}>List Your Gear</Button>
+          <Button size="lg" variant="outline" onClick={onBrowse}>Browse Gear</Button>
+        </div>
+      </div>
 
+      <div className="grid gap-6 md:grid-cols-2">
+        <Example fee={fee} />
+        <Card>
+          <CardHeader><CardTitle className="text-xl">If you rent gear</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="list-disc space-y-3 pl-5">
+              <li>You pay the price on the listing. We add no fees.</li>
+              <li>You are charged only if the owner accepts.</li>
+              <li>No deposit to pay. We save your card, and charge it later only for damage or a late return that we have reviewed and approved.</li>
+              <li>Each listing shows the late fee and the most you can be charged for damage.</li>
+              <li>Cancel free until 2 days before pickup.</li>
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
+      {boostsOn && (
+        <section>
+          <h2 className="text-2xl font-bold">Boosts</h2>
+          <p className="mt-1 mb-4 text-muted-foreground">Optional, paid once, and always labeled Promoted. Boosted listings come first. If several are boosted, the newest listing is on top.</p>
+          <ul className="divide-y rounded-xl border bg-white">
+            {BOOSTS.map(([id, name, price, text]) => (
+              <li key={id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div><p className="font-semibold">{name}, {money(price)}</p><p className="text-sm text-muted-foreground">{text}</p></div>
+                <Button size="sm" variant="outline" onClick={() => onBoostClick(id)}>Boost a Listing</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2 className="text-2xl font-bold mb-4">What owners ask</h2>
+        <dl className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+          {questions(fee).map(([question, answer]) => (
+            <div key={question}><dt className="font-semibold">{question}</dt><dd className="mt-1 text-muted-foreground">{answer}</dd></div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  )
+}

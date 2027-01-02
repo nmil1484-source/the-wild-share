@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { bookingsAPI } from '../lib/api'
 import { addConditionPhotos } from '../lib/photos'
-import { WEAR_RULE, errorText, money } from '../lib/bookings'
+import { WEAR_RULE, dateText, errorText, money } from '../lib/bookings'
 import { PhotoPicker } from './ConditionPhotos'
 
 /** A renter reports a problem, or an owner reports damage (kind="damage") or a late return (kind="late") */
@@ -49,7 +49,7 @@ export default function ReportDialog({ booking, kind, onClose, onSent }) {
           <DialogTitle>{isLate ? 'Report a Late Return' : isDamage ? 'Report Damage' : 'Report a Problem'}</DialogTitle>
           <DialogDescription>
             {isLate
-              ? `It was due back on ${booking.due_back}. The late fee is ${money(booking.late_daily_fee)} a day, for up to 3 days. We review every report before charging the renter, and you receive it minus the ${booking.fee_percent}% service fee.`
+              ? `It was due back on ${dateText(booking.due_back)}. The late fee is ${money(booking.late_daily_fee)} a day, for up to 3 days. We review every report before charging the renter, and you receive it minus the ${booking.fee_percent}% service fee.`
               : isDamage
               ? `We review every report before charging the renter. You can ask for up to the ${money(booking.deposit_amount)} damage limit.`
               : 'We hold the owner\'s payout while we look into it, then decide on a refund.'}

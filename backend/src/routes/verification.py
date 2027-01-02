@@ -27,6 +27,13 @@ def calculate_trust_level(completed_rentals, is_verified=False):
     else:
         return 'new'
 
+IDENTITY_CHECK_ABOVE = 500  # dollars of damage limit
+
+
+def needs_identity_check(renter, equipment):
+    """Expensive gear goes only to people whose ID we checked, however often they rented before"""
+    return (equipment.security_deposit or 0) > IDENTITY_CHECK_ABOVE and not renter.is_identity_verified
+
 def record_completed_rental(renter):
     """Update a renter's completed rentals and trust level (the caller commits)"""
     db.session.flush()
