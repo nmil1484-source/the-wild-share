@@ -9,6 +9,7 @@ import OwnerBookings from './OwnerBookings'
 import OwnerPayouts from './OwnerPayouts'
 import PhoneSharing from './PhoneSharing'
 import { Rating } from './Stars'
+import { ask } from '../lib/popups'
 import { bookingsAPI, equipmentAPI } from '../lib/api'
 import { dateText, errorText, money, useBoostsOn } from '../lib/bookings'
 
@@ -97,8 +98,8 @@ export default function OwnerDashboard({ user, onUserChange, listings, fee, onLi
     onListingsChange()
   }
   const handlePause = (item) => change(equipmentAPI.update(item.id, { is_available: !item.is_available }))
-  const handleDelete = (item) => {
-    if (confirm(`Delete ${item.name}? This cannot be undone. To take a break from renting it, pause it instead.`)) change(equipmentAPI.delete(item.id))
+  const handleDelete = async (item) => {
+    if (await ask(`Delete ${item.name}? This cannot be undone. To take a break from renting it, pause it instead.`, 'Delete Listing')) change(equipmentAPI.delete(item.id))
   }
 
   const waiting = bookings?.filter((booking) => booking.status === 'pending').length
