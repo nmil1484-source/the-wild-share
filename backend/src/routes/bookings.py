@@ -24,7 +24,8 @@ from src.models.condition_photo import ConditionPhoto
 from src import agreements, photos
 from src import rental_payments as money
 from src.pricing import MAX_RENTAL_DAYS, rental_price
-from src.routes.verification import can_rent_equipment, record_completed_rental
+from src.routes.boost import boosts_on
+from src.routes.verification import IDENTITY_CHECK_ABOVE, can_rent_equipment, needs_identity_check, record_completed_rental
 from src.site_time import today
 from src.utils.email_notifications import send_booking_email, send_signed_agreements
 
@@ -109,8 +110,8 @@ PAYMENT_ERRORS = (money.PaymentProblem, stripe.StripeError)
 
 @bookings_bp.route('/rental-fee', methods=['GET'])
 def get_rental_fee():
-    """The current service fee, so every page shows the same number"""
-    return jsonify({'fee_percent': money.RENTAL_FEE_PERCENT}), 200
+    """The current service fee, so every page shows the same number, and whether boosts are for sale"""
+    return jsonify({'fee_percent': money.RENTAL_FEE_PERCENT, 'boosts_on': boosts_on()}), 200
 
 
 @bookings_bp.route('/equipment/<int:equipment_id>/estimate', methods=['GET'])
@@ -164,6 +165,10 @@ def create_booking():
     can_rent, trust_message = can_rent_equipment(renter, equipment.daily_price)
     if not can_rent:
         return jsonify({'error': trust_message, 'trust_level': renter.trust_level}), 403
+    
+    if needs_identity_check(renter, equipment):
+        return jsonify({'error': f'This item has a damage limit over ${IDENTITY_CHECK_ABOVE}, so we need to check your identity first. '
+                                 'Open your profile and press "Verify My Identity". It takes a few minutes.'}), 403
     
     start, end, error = parse_dates(data)
     if error:
@@ -240,6 +245,9 @@ def booking_payment(booking_id):
     
     try:
         intent = money.start_hold(booking) if booking.status == 'unpaid' else None
+        if money.refuse_prepaid_card(booking, intent):
+            db.session.commit()
+            return jsonify({'error': 'We can\'t take prepaid cards, and your card was not charged. Open My Bookings and press "Add Card" to use a debit or credit card.'}), 402
         sent = send_request_if_held(booking, intent)
     except PAYMENT_ERRORS as e:
         return payment_error(e)
@@ -554,7 +562,7 @@ def report_late(booking_id):
         if not booking.due_back < returned <= today():
             return jsonify({'error': 'Choose a day after the return date, up to today'}), 400
         days = (returned - booking.due_back).days
-        what = f'It came back on {returned}.'
+        what = f'It came back on {returned:%b} {returned.day}, {returned.year}.'
     else:
         days = (today() - booking.due_back).days
         if days < money.LATE_DAYS_MAX:

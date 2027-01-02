@@ -17,6 +17,8 @@ class FakeStripe:
         self.fail_transfer = self.decline = False
         for name in ('create', 'retrieve', 'cancel', 'capture', 'confirm'):
             monkeypatch.setattr(stripe.PaymentIntent, name, getattr(self, name))
+        self.funding = 'credit'
+        monkeypatch.setattr(stripe.PaymentMethod, 'retrieve', lambda id: SimpleNamespace(card=SimpleNamespace(funding=self.funding)))
         monkeypatch.setattr(stripe.Customer, 'create', lambda **kw: SimpleNamespace(id='cus_1'))
         monkeypatch.setattr(stripe.Refund, 'create', self.refund)
         monkeypatch.setattr(stripe.Transfer, 'create', self.transfer)
@@ -161,6 +163,7 @@ def accept(rental):
 
 def run_jobs(rental):
     import run_daily_jobs
+    run_daily_jobs.is_daytime = lambda: True  # whatever the time is now
     with rental.app.app_context():
         return run_daily_jobs.run()
 
@@ -176,7 +179,7 @@ def backdate(rental, **values):
 def test_price_and_fee_are_shown_before_booking(client, clock, rental):
     r = client.get(f'/api/equipment/{rental.item}/estimate?start_date=2099-04-01&end_date=2099-04-03').get_json()
     assert (r['total_cost'], r['fee_percent'], r['owner_payout'], r['deposit_amount']) == (80, 8, 73.6, 50)
-    assert client.get('/api/rental-fee').get_json() == {'fee_percent': 8}
+    assert client.get('/api/rental-fee').get_json() == {'fee_percent': 8, 'boosts_on': False}
 
 
 def test_card_is_held_then_charged_when_the_owner_accepts(rental):
@@ -192,6 +195,28 @@ def test_card_is_held_then_charged_when_the_owner_accepts(rental):
     assert rental.set(rental.renter, 'confirmed')[0] == 400
     assert rental.set(rental.owner, 'confirmed')[0] == 200
     assert intent.status == 'succeeded' and rental.get()['paid'] is True
+
+
+def test_prepaid_cards_are_refused_and_another_card_works(rental):
+    rental.pay()
+    intent_of(rental, rental.id).status = 'requires_capture'
+    intent_of(rental, rental.id).payment_method = 'pm_1'
+    rental.stripe.funding = 'prepaid'
+    assert rental.pay()[0] == 402
+    assert [i.status for i in rental.stripe.intents.values()] == ['canceled'] and rental.get()['status'] == 'unpaid'
+    rental.stripe.funding = 'debit'
+    hold(rental)
+    assert rental.get()['status'] == 'pending' and len(rental.stripe.intents) == 2
+
+
+def test_expensive_gear_needs_an_identity_check(rental):
+    def ask():
+        return rental.call(rental.renter, 'POST', '/api/bookings', equipment_id=rental.item, start_date='2099-04-01', end_date='2099-04-02')[0]
+    for limit, code in ((500, 201), (501, 403)):
+        assert rental.call(rental.owner, 'PUT', f'/api/equipment/{rental.item}', security_deposit=limit)[0] == 200
+        assert ask() == code
+    update_user(rental.app, rental.renter.id, is_identity_verified=True)
+    assert ask() == 201
 
 
 def test_owner_sees_how_many_requests_need_an_answer(rental):
@@ -212,7 +237,7 @@ def test_contact_details_and_address_are_shared_only_after_payment(client, renta
         assert booking['pickup_address'] is None and 'River Road' not in str(booking)
     assert 'example.test' not in str(rental.call(rental.owner, 'GET', '/api/dashboard/equipment-bookings')[1])
     assert rental.set(rental.owner, 'confirmed')[0] == 200
-    assert rental.get()['owner']['email'] == rental.owner.email
+    assert 'email' not in rental.get()['owner'] and 'email' not in rental.get(rental.owner)['renter']  # only admins see it
     assert rental.get()['pickup_address'] == '12 River Road'
     public = client.get(f'/api/equipment/{rental.item}').get_json()
     assert public['owner']['name'] == 'owner T.' and 'River Road' not in str(public)
@@ -298,7 +323,7 @@ def test_cancelling_a_request_releases_the_card(rental):
 def test_old_requests_expire(rental):
     hold(rental)
     assert run_jobs(rental) == 0 and rental.get()['status'] == 'pending'
-    backdate(rental, held_at=datetime.utcnow() - timedelta(days=6, hours=1))
+    backdate(rental, held_at=datetime.utcnow() - timedelta(hours=25))
     assert run_jobs(rental) == 0 and rental.get()['status'] == 'expired'
     assert intent_of(rental, rental.id).status == 'canceled'
 
@@ -560,8 +585,8 @@ def test_booking_emails_show_money_and_escape_text(app, rental, monkeypatch):
         for event in mail.BOOKING_EMAILS:
             assert mail.send_booking_email(booking, event) is True
     assert '$73.60' in sent['requested'][1] and rental.renter.email not in sent['requested'][1]
-    assert rental.owner.email in sent['confirmed'][1] and '12 River Road' in sent['confirmed'][1]
-    assert rental.renter.email in sent['pickup_soon_owner'][1] and 'River Road' not in sent['pickup_soon_owner'][1]
-    assert rental.owner.email in sent['pickup_soon_renter'][1] and '12 River Road' in sent['pickup_soon_renter'][1]
+    assert not any(rental.owner.email in html for to, html in sent.values()) and '12 River Road' in sent['confirmed'][1]
+    assert not any(rental.renter.email in html for to, html in sent.values()) and 'River Road' not in sent['pickup_soon_owner'][1]
+    assert '12 River Road' in sent['pickup_soon_renter'][1]
     assert '$120.00' in sent['late_charged'][1] and '$110.40' in sent['late_charged_owner'][1] and '$60.00' in sent['overdue_renter'][1]
     assert '<b>bent' not in sent['damage_reported'][1]

@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea.jsx'
 import { Shield } from 'lucide-react'
 import { ConditionPhotos } from './ConditionPhotos'
 import { adminAPI } from '../lib/api'
-import { BOOKING_STATUS, dateRange, errorText, money } from '../lib/bookings'
+import { BOOKING_STATUS, dateRange, dateText, errorText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
 import { listingPath } from '../lib/navigation'
 
@@ -128,7 +128,7 @@ function Bookings({ act, version, decisionsOnly }) {
               <Badge className={BOOKING_STATUS[booking.status]?.color}>{BOOKING_STATUS[booking.status]?.label || booking.status}</Badge>
             </p>
             <Muted>
-              {dateRange(booking.start_date, booking.end_date)}{booking.extended_to && ` (extended to ${booking.extended_to})`}, {money(booking.total_cost)}{booking.refund_amount > 0 && `, ${money(booking.refund_amount)} refunded`}
+              {dateRange(booking.start_date, booking.end_date)}{booking.extended_to && ` (extended to ${dateText(booking.extended_to)})`}, {money(booking.total_cost)}{booking.refund_amount > 0 && `, ${money(booking.refund_amount)} refunded`}
             </Muted>
             <Muted>Renter: {booking.renter?.email}. Owner: {booking.owner?.email}.</Muted>
             {booking.problem_status === 'open' && <p className="break-words">Renter problem: {booking.problem_note}</p>}

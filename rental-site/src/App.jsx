@@ -19,6 +19,8 @@ import { AgreementChecks, DocumentText, GuestSignPage, SignedAgreementsDialog } 
 import { answerTo, useAgreements } from './lib/agreements'
 import HelpPage from './components/HelpPage'
 import HomeSearch from './components/HomeSearch'
+import HeroScene from './components/HeroScene'
+import NewVersionNotice from './components/NewVersionNotice'
 import PhoneTabs from './components/PhoneTabs'
 import FlagDialog from './components/FlagDialog'
 import EquipmentCard from './components/EquipmentCard'
@@ -28,7 +30,7 @@ import ReportPage from './components/ReportPage'
 import ReportDialog from './components/ReportDialog'
 import AnswerDialog from './components/AnswerDialog'
 import { ConditionPhotos, ConditionPhotosDialog } from './components/ConditionPhotos'
-import { BOOKING_STATUS, CANCELLATION_RULES, contactLine, dateRange, money, useRentalFee, WEAR_RULE } from './lib/bookings'
+import { bookingBadge, CANCELLATION_RULES, dateRange, dateText, feeText, money, phoneText, useRentalFee, WEAR_RULE } from './lib/bookings'
 import { categories } from './lib/categories'
 import { uploadPhotos } from './lib/photos'
 import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
@@ -364,13 +366,21 @@ function App() {
     }
   }
 
+  const listYourGear = () => {
+    setCurrentView('equipment')
+    if (user) return
+    setAuthMode('register')
+    setShowAuthDialog(true)
+  }
+
   const handleStartVerification = async () => {
     setLoading(true);
     try {
       const response = await identityAPI.createVerificationSession();
       // Open Stripe Identity verification in new window
-      window.open(response.data.url, '_blank');
-      alert('Verification window opened! Complete the verification process and then refresh this page.');
+      // Browsers may block a new window here, and then this page goes there itself
+      if (!window.open(response.data.url, '_blank')) window.location.href = response.data.url;
+      else alert('Verification window opened! Complete the verification process and then refresh this page.');
     } catch (error) {
       alert(error.response?.data?.error || 'Failed to start verification');
     } finally {
@@ -573,15 +583,27 @@ function App() {
   return (
     <SavedProvider value={saved}>
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+      <NewVersionNotice />
       {/* Hero Section */}
-      <header className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
-        <nav className="relative container mx-auto px-4 py-3 md:py-6 flex justify-between items-center">
+      <header className="relative bg-gradient-to-r from-emerald-600 to-teal-600 text-white">
+        {currentView === 'home' && <HeroScene />}
+        <nav className="relative z-10 container mx-auto px-4 py-3 md:py-6 flex justify-between items-center">
           <h1 className="text-2xl font-bold">
             <button type="button" className="flex items-center gap-2 cursor-pointer whitespace-nowrap" onClick={() => setCurrentView('home')}><Mountain className="h-8 w-8" />The Wild Share</button>
           </h1>
           <div className="flex gap-4 items-center">
             {user ? (
               <>
+                {/* Between a phone and a wide screen, the main pages stay in sight and the rest is in the menu */}
+                <div className="hidden md:flex xl:hidden gap-1">
+                  {[['browse', 'Browse', 0], ['pricing', 'Pricing', 0], ['bookings', 'My Bookings', 0], ['equipment', 'My Equipment', requestCount], ['messages', 'Messages', unreadCount]].map(([view, name, count]) => (
+                    <Button key={view} variant="ghost" className={`relative text-white hover:bg-white/20 hover:text-white ${['messages', 'pricing'].includes(view) ? 'hidden lg:inline-flex' : ''}`}
+                      onClick={() => { if (view === 'messages') setStartConversation(null); setCurrentView(view) }}>
+                      {name}
+                      {count > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">{count}</span>}
+                    </Button>
+                  ))}
+                </div>
                 <button
                   className="xl:hidden relative p-2 rounded-md hover:bg-white/20 hover:text-white"
                   aria-label={`${menuOpen ? 'Close menu' : 'Open menu'}${requestCount > 0 ? ', booking requests waiting' : ''}`}
@@ -655,6 +677,7 @@ function App() {
                 {[['browse', 'Browse'], ['pricing', 'Pricing'], ['faq', 'Help']].map(([view, name]) => (
                   <Button key={view} variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView(view)}>{name}</Button>
                 ))}
+                <Button className="bg-amber-400 font-semibold text-slate-900 hover:bg-amber-300" onClick={listYourGear}>List Your Gear</Button>
               </div>
               <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
                 <DialogTrigger asChild>
@@ -782,15 +805,16 @@ function App() {
         </nav>
         
         {currentView === 'home' && (
-          <div className="container mx-auto px-4 py-10 md:py-20 text-center">
+          <div className="relative container mx-auto px-4 pt-10 pb-40 md:pt-16 md:pb-56 text-center [text-shadow:0_1px_8px_rgb(2_44_34/0.6)]">
             <h2 className="text-4xl md:text-5xl font-bold mb-6 animate-fade-in">
               Share the Wild, Rent the Adventure
             </h2>
             <p className="text-xl mb-8 text-emerald-50 max-w-2xl mx-auto">
-              Rent premium outdoor equipment or list your own gear for others to rent. 
-              From bikes and camping gear to water sports equipment.
+              Rent bikes, kayaks, tents and more from people near you, or earn money from gear you already own.
             </p>
             <HomeSearch onSearch={openSearch} />
+            <Button size="lg" className="mt-5 h-12 bg-amber-400 text-base font-semibold text-slate-900 hover:bg-amber-300" onClick={listYourGear}>List Your Gear</Button>
+            <p className="mt-2 text-sm">Free to list. You pay {feeText(fee)} only when it rents.</p>
           </div>
         )}
       </header>
@@ -825,8 +849,8 @@ function App() {
                 <div className="flex-1">
                   <h3 className="text-2xl font-bold text-emerald-900 mb-2">Your Money Is Protected</h3>
                   <p className="text-emerald-800 mb-4">
-                    Renters pay by card on the site, and we hold the money until the day after pickup. 
-                    If something is wrong with the gear, tell us before the owner is paid and we will look into it.
+                    We hold the renter&apos;s money until the day after pickup. If the gear is not as described, report it
+                    before then, and the owner is not paid until we have looked into it.
                   </p>
                   <div className="grid md:grid-cols-3 gap-4 text-sm">
                     <div className="flex items-start gap-2">
@@ -839,15 +863,15 @@ function App() {
                     <div className="flex items-start gap-2">
                       <Shield className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-emerald-900">Damage Cover</p>
-                        <p className="text-emerald-700">Owners can claim up to their damage limit for approved damage</p>
+                        <p className="font-semibold text-emerald-900">Before and After Photos</p>
+                        <p className="text-emerald-700">Owners photograph the gear before pickup. The time is stamped and nobody can change the photos, so old scratches are on record.</p>
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
                       <Download className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-emerald-900">Clear Cancellations</p>
-                        <p className="text-emerald-700">Full refund up to 2 days before pickup</p>
+                        <p className="font-semibold text-emerald-900">If Plans Change</p>
+                        <p className="text-emerald-700">If the owner cancels, you get all your money back, even on the day. If you cancel, it&apos;s a full refund up to 2 days before pickup.</p>
                       </div>
                     </div>
                   </div>
@@ -946,12 +970,12 @@ function App() {
                           )}
                           {booking.late_daily_fee > 0 && ['confirmed', 'active'].includes(booking.status) && (
                             <p className="text-sm">
-                              <strong>Due back:</strong> by the end of {booking.due_back}{booking.extended_to && ' (the owner gave you more time)'}. After that, {money(booking.late_daily_fee)} for each late day.
+                              <strong>Due back:</strong> by the end of {dateText(booking.due_back)}{booking.extended_to && ' (the owner gave you more time)'}. After that, {money(booking.late_daily_fee)} for each late day.
                             </p>
                           )}
-                          {booking.owner?.email && (
+                          {booking.owner && booking.paid && (
                             <p className="text-sm">
-                              <strong>Owner:</strong> {booking.owner.name}, {contactLine(booking.owner)}
+                              <strong>Owner:</strong> {booking.owner.name}{booking.owner.phone && `, ${phoneText(booking.owner.phone)}`}
                             </p>
                           )}
                           {booking.pickup_address && (
@@ -984,8 +1008,8 @@ function App() {
                               <strong>{booking.renter_review.reviewer_name} reviewed you:</strong> <Stars value={booking.renter_review.rating} /> {booking.renter_review.text}
                             </p>
                           )}
-                          <Badge className={BOOKING_STATUS[booking.status]?.color}>
-                            {BOOKING_STATUS[booking.status]?.label || booking.status}
+                          <Badge className={bookingBadge(booking).color}>
+                            {bookingBadge(booking).label}
                           </Badge>
                         </div>
                       </div>
@@ -1228,7 +1252,7 @@ function App() {
                       <p className="text-sm text-blue-900 font-semibold mb-2">Why verify your identity?</p>
                       <ul className="text-sm text-blue-700 space-y-1 list-disc list-inside">
                         <li>Build trust with equipment owners</li>
-                        <li>Required for high-value rentals ($500+)</li>
+                        <li>Required for gear with a damage limit over $500</li>
                         <li>Get priority in booking requests</li>
                         <li>Unlock verified badge on your profile</li>
                       </ul>
@@ -1665,10 +1689,14 @@ function App() {
         {currentView === 'faq' && <HelpPage fee={fee} onReport={() => setCurrentView('report')} />}
 
         {currentView === 'pricing' && (
-          <PricingPage 
-            user={user} 
-            onViewChange={setCurrentView}
+          <PricingPage
+            onList={listYourGear}
+            onBrowse={() => setCurrentView('browse')}
             onBoostClick={(boostType) => {
+              if (!user) {
+                setShowAuthDialog(true)
+                return
+              }
               setSelectedBoostType(boostType)
               setShowBoostModal(true)
             }}
@@ -1725,7 +1753,7 @@ function App() {
             <div className="col-span-2 md:col-span-1">
               <h4 className="font-semibold mb-4">Contact</h4>
               <ul className="space-y-0 md:space-y-2 text-slate-400 [&_button]:py-2 [&_button]:text-left [&_a]:inline-block [&_a]:py-2 md:[&_button]:py-0 md:[&_a]:py-0">
-                <li><a href="mailto:support@thewildshare.com" className="hover:text-white transition-colors">support@thewildshare.com</a></li>
+                <li><a href="mailto:support@thewildshare.com" className="break-all hover:text-white transition-colors">support@thewildshare.com</a></li>
               </ul>
             </div>
           </div>

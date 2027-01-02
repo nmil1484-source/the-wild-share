@@ -10,7 +10,7 @@ const topics = (fee) => [
   ['Renting gear', [
     ['How do I rent something?', [
       'Search for what you need, and pick your pickup and return dates on the listing\'s calendar. You see the full price before you send anything.',
-      'Add a card and send your request. The owner has 6 days to answer. Once they accept, you get their contact details and the pickup address.',
+      'Add a card and send your request. The owner has 24 hours to answer. Once they accept, you get the pickup address.',
     ]],
     ['How do I find gear near me?', [
       'On Browse, type a city or ZIP code, or press the button beside it to use your location. We include places within 25 miles, and you can change that. Press "Map" to see prices on a map.',
@@ -33,6 +33,7 @@ const topics = (fee) => [
     ]],
     ['Why can\'t I rent a more expensive item?', [
       'New renters can rent items up to $100 a day. The limit goes up as you complete rentals, and goes away once you verify your identity on your profile.',
+      'Gear with a damage limit over $500 always needs an identity check. We don\'t take prepaid cards.',
     ]],
     ['What if the owner says I damaged something?', [
       'You are not charged when they report it. We email you, and you have 2 days to press "Answer Damage Report" under My Bookings, give your side and add photos. We compare the photos from before and after, then decide.',
@@ -57,7 +58,6 @@ const topics = (fee) => [
     ]],
     ['What does it cost?', [
       `Listing is free. When an item rents, ${feeText(fee)} comes out of your payout. The renter pays nothing on top of your price.`,
-      'Boosts are optional. They put an item at the top of Browse, labeled Promoted.',
     ]],
     ['Will I be reminded about a pickup?', [
       'Yes. We email you and the renter the day before pickup, and again before the gear is due back.',
@@ -90,9 +90,9 @@ const topics = (fee) => [
     ['How do I avoid scams?', [
       'Pay only on The Wild Share. If someone asks for cash, a gift card or a payment app, do not pay, and report them. We cannot protect money sent outside the site.',
     ]],
-    ['Why are phone numbers hidden in messages?', [
-      'We hide phone numbers and email addresses until a booking is accepted and paid. It keeps your details private, and your money protected.',
-      'After that, the renter gets the owner\'s email address. Owners choose under My Equipment whether to share their phone number too.',
+    ['Who sees my phone number and email address?', [
+      'Nobody gets your email address from us. Message each other here, and we email you when there is something new.',
+      'Once a booking is accepted and paid, the owner sees the renter\'s phone number. Owners choose under My Equipment whether renters see theirs. Until then, we hide phone numbers and email addresses in messages.',
     ]],
     ['How do I report a listing or a person?', [
       'Press "Report" on the listing, the person\'s page or your conversation with them. We check every report and do not tell them who sent it.',

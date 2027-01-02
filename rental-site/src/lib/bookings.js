@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react'
 import { format, parseISO } from 'date-fns'
 import { bookingsAPI } from './api'
 
-export const money = (amount) => `$${Number(amount).toFixed(2)}`
+export const money = (amount) => Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 
 // Dates arrive as 2027-01-04
 export const dateText = (day) => format(parseISO(day), 'MMM d, yyyy')
+export const monthText = (day) => format(parseISO(day), 'MMM yyyy')
 export const dateRange = (start, end) => `${dateText(start)} to ${dateText(end)}`
 
 export const BOOKING_STATUS = {
@@ -19,7 +20,11 @@ export const BOOKING_STATUS = {
   expired: { label: 'Expired', color: 'bg-slate-500' },
 }
 
-export const contactLine = (person) => [person.email, person.phone].filter(Boolean).join(', ')
+// 5551234567 -> (555) 123-4567. Anything else stays as it was typed.
+export const phoneText = (phone) => {
+  const digits = (phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
+  return digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : phone
+}
 
 // Keep in step with refund_due() in backend/src/rental_payments.py
 export const CANCELLATION_RULES = [
@@ -31,13 +36,19 @@ export const CANCELLATION_RULES = [
 export const errorText = (err, fallback) => err.response?.data?.error || fallback
 
 // The server's fee setting, so a change there shows up everywhere. Null until it loads.
-export function useRentalFee() {
-  const [fee, setFee] = useState(null)
+let settings // asked for once, and again only if that failed
+
+function useSetting(name, before) {
+  const [value, setValue] = useState(before)
   useEffect(() => {
-    bookingsAPI.getRentalFee().then(({ data }) => setFee(data.fee_percent)).catch(() => {})
-  }, [])
-  return fee
+    settings ||= bookingsAPI.getRentalFee().catch((err) => { settings = undefined; throw err })
+    settings.then(({ data }) => setValue(data[name])).catch(() => {})
+  }, [name])
+  return value
 }
+
+export const useRentalFee = () => useSetting('fee_percent', null)
+export const useBoostsOn = () => useSetting('boosts_on', false)
 
 export const feeText = (fee) => (fee === null ? 'our small service fee' : `our ${fee}% service fee`)
 
@@ -49,3 +60,11 @@ export const lateFeeText = (fee) =>
 export const WEAR_RULE = 'Normal wear is free: light scratches, scuffs, fading, dirt that washes off, and worn tread or grip. '
   + 'Damage means cracks, tears, bends, missing parts, or something that no longer works. '
   + 'The most you can claim is the repair cost, or what the item was worth used, never the price of a new one.'
+
+/** The badge on a booking: an open report says more than "Returned" does */
+export const bookingBadge = (booking) => {
+  if (booking.damage_status === 'requested') return { label: 'Damage in review', color: 'bg-amber-600' }
+  if (booking.late_status === 'requested') return { label: 'Late return in review', color: 'bg-amber-600' }
+  if (booking.problem_status === 'open') return { label: 'Problem in review', color: 'bg-amber-600' }
+  return BOOKING_STATUS[booking.status] || { label: booking.status }
+}

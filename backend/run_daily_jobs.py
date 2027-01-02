@@ -17,7 +17,7 @@ from src import rental_payments as money  # noqa: E402
 from src.models.booking import Booking  # noqa: E402
 from src.models.user import db  # noqa: E402
 from src.routes.bookings import send_request_if_held  # noqa: E402
-from src.site_time import today  # noqa: E402
+from src.site_time import is_daytime, today  # noqa: E402
 from src.utils.email_notifications import send_booking_email, send_signed_agreements  # noqa: E402
 
 
@@ -26,7 +26,8 @@ def process(booking):
     now = datetime.utcnow()
     if booking.status == 'unpaid':
         # The card may have been held just before the browser closed
-        if send_request_if_held(booking, money.card_hold(booking)):
+        intent = money.card_hold(booking)
+        if not money.refuse_prepaid_card(booking, intent) and send_request_if_held(booking, intent):
             return 'requested'
         if booking.status == 'unpaid' and booking.created_at < now - timedelta(days=money.UNPAID_DAYS):
             money.release_hold(booking)
@@ -38,13 +39,13 @@ def process(booking):
             # Charged, but the server stopped before saving the acceptance
             money.mark_charged(booking, intent)
             return 'confirmed'
-        too_old = booking.held_at < now - timedelta(days=money.HOLD_DAYS)
+        too_old = booking.held_at < now - timedelta(hours=money.REQUEST_HOURS)
         if intent.status == 'canceled' or too_old or booking.start_date < today():
             money.release_hold(booking)
             booking.status = 'expired'
             return 'expired'
         return None
-    if money.payout_is_due(booking):
+    if is_daytime() and money.payout_is_due(booking):
         money.pay_owner(booking)
         return 'owner_paid'
     return None
@@ -72,6 +73,8 @@ EVENTS = {'pickup': 'pickup_soon', 'return': 'return_soon', 'overdue': 'overdue'
 def send_reminders():
     """Email the owner and the renter. Returns how many bookings failed"""
     failures = 0
+    if not is_daytime():
+        return failures
     ids = [row.id for row in db.session.query(Booking.id).filter(
         Booking.status.in_(('confirmed', 'active')), Booking.start_date <= today() + timedelta(days=1),
         (Booking.due_back >= today()) | ((Booking.status == 'active') & Booking.overdue_reminded_at.is_(None)))]

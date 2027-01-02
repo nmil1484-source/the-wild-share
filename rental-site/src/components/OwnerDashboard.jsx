@@ -10,7 +10,7 @@ import OwnerPayouts from './OwnerPayouts'
 import PhoneSharing from './PhoneSharing'
 import { Rating } from './Stars'
 import { bookingsAPI, equipmentAPI } from '../lib/api'
-import { dateText, errorText, money } from '../lib/bookings'
+import { dateText, errorText, money, useBoostsOn } from '../lib/bookings'
 
 const TAB_STYLE = 'h-auto justify-start gap-3 rounded-xl border-2 border-slate-200 bg-white p-4 cursor-pointer hover:border-emerald-300 data-[state=active]:border-emerald-600 data-[state=active]:bg-emerald-50'
 
@@ -21,10 +21,10 @@ function Summary({ bookings }) {
   const coming = bookings.filter((booking) => booking.status === 'confirmed').sort((a, b) => a.start_date.localeCompare(b.start_date))
   const out = bookings.filter((booking) => booking.status === 'active').length
   const cards = [
-    ['New requests', waiting, waiting ? 'Answer within 6 days' : 'All answered'],
+    ['New requests', waiting, waiting ? 'Answer within 24 hours' : 'All answered'],
     ['Coming up', coming.length, coming.length ? `Next pickup ${dateText(coming[0].start_date)}` : `${out} out now`],
-    ['On the way to you', total(bookings.filter((booking) => booking.paid && !booking.owner_paid)), 'Paid the day after pickup'],
-    ['Earned', total(bookings.filter((booking) => booking.owner_paid)), 'After our service fee'],
+    ['Upcoming payouts', total(bookings.filter((booking) => booking.paid && !booking.owner_paid)), 'Sent the day after pickup'],
+    ['Paid out', total(bookings.filter((booking) => booking.owner_paid)), 'After our service fee'],
   ]
   return (
     <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -69,6 +69,7 @@ function ListingRow({ item, onOpen, onEdit, onPause, onDelete }) {
 
 /** Everything an owner needs: money, requests and listings */
 export default function OwnerDashboard({ user, onUserChange, listings, fee, onListingsChange, onOpen, onMessage, requestCount, onAnswered, onBoost }) {
+  const boostsOn = useBoostsOn()
   const [bookings, setBookings] = useState(null)
   const [tab, setTab] = useState(null)
   const [editing, setEditing] = useState(null) // a listing, or 'new'
@@ -141,7 +142,7 @@ export default function OwnerDashboard({ user, onUserChange, listings, fee, onLi
                   : <ul className="divide-y">{listings.map((item) => <ListingRow key={item.id} item={item} onOpen={onOpen} onEdit={setEditing} onPause={handlePause} onDelete={handleDelete} />)}</ul>}
               </CardContent>
             </Card>
-            {listings.length > 0 && (
+            {boostsOn && listings.length > 0 && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-emerald-900">Listing is free. A boost puts an item at the top of Browse, labeled Promoted.</p>
                 <Button size="sm" variant="outline" onClick={onBoost}>See Boosts</Button>

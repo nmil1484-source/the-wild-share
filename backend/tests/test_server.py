@@ -131,6 +131,8 @@ def test_boost_purchase_sends_owner_to_stripe(client, signup, monkeypatch):
     monkeypatch.setattr(stripe.Customer, 'create', lambda **kw: SimpleNamespace(id='cus_1'))
     monkeypatch.setattr(stripe.checkout.Session, 'create', lambda **kw: sent.update(kw) or SimpleNamespace(
         id='cs_1', url='https://checkout.stripe.test/x'))
+    assert client.post('/api/boost/purchase', headers=owner.headers, json={}).get_json()['error'] == 'Boosts are not for sale yet'
+    monkeypatch.setenv('BOOSTS_ON', 'true')
     r = client.post('/api/boost/purchase', headers=owner.headers,
                     json={'equipment_id': post_item(client, owner), 'boost_type': 'boost_7_days'})
     assert r.get_json()['checkout_url'] == 'https://checkout.stripe.test/x'

@@ -104,7 +104,7 @@ export default function BookingRequestDialog({ equipment, dates, booking: unfini
               <p className="font-semibold text-emerald-900">You are charged only if the owner accepts</p>
               <p className="text-emerald-800">
                 We hold the money until the day after pickup, so you can report a problem before the owner is paid.
-                You get the owner&apos;s contact details and pickup address once they accept.
+                The owner has 24 hours to answer. You get the pickup address once they accept.
               </p>
               <p className="font-semibold text-emerald-900">If you cancel after that</p>
               <ul className="text-emerald-800">

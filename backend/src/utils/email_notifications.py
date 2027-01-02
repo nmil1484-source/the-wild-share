@@ -52,10 +52,10 @@ BOOKING_EMAILS = {
     'requested': (
         'owner', 'New Booking Request',
         "Someone wants to rent your equipment, and their card is on hold for the full price. Accept or decline "
-        "under My Equipment within 6 days. You will see their contact details once you accept."),
+        "under My Equipment within 24 hours, or it expires."),
     'confirmed': (
         'renter', 'Booking Accepted',
-        'The owner accepted your request and your card was charged. Contact them to arrange pickup.'),
+        'The owner accepted your request and your card was charged. Message them on the site to arrange pickup.'),
     'declined': (
         'renter', 'Booking Request Declined',
         'The owner cannot rent this item to you for these dates. The hold on your card was released, and you were not charged.'),
@@ -119,13 +119,17 @@ BOOKING_EMAILS = {
 }
 
 
+def day_text(day):
+    return f'{day:%b} {day.day}, {day.year}'
+
+
 def booking_email_details(booking, event, recipient):
     from src.rental_payments import late_payout
-    dollars = '${:.2f}'.format
+    dollars = '${:,.2f}'.format
     info = booking.to_dict()
-    details = [('Equipment', booking.equipment.name), ('Dates', f'{booking.start_date} to {booking.end_date}')]
+    details = [('Equipment', booking.equipment.name), ('Dates', f'{day_text(booking.start_date)} to {day_text(booking.end_date)}')]
     if booking.extended_to:
-        details.append(('New return date', str(booking.extended_to)))
+        details.append(('New return date', day_text(booking.extended_to)))
     if event.startswith('damage'):
         details += [('Damage', booking.damage_note), ('Amount', dollars(booking.damage_amount))]
     elif event.startswith('late'):
@@ -145,7 +149,7 @@ def booking_email_details(booking, event, recipient):
         details.append(('Problem', booking.problem_note))
     if event == 'confirmed' or '_soon_' in event or event.startswith('overdue'):
         role, other = ('Owner', info['owner']) if recipient == 'renter' else ('Renter', info['renter'])
-        details += [(role, other['name']), ('Email', other.get('email')), ('Phone', other.get('phone'))]
+        details += [(role, other['name']), ('Phone', other.get('phone'))]
         if recipient == 'renter':
             details.append(('Pickup address', info['pickup_address']))
     return [(label, value) for label, value in details if value]

@@ -280,7 +280,7 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
             </div>
             <div>
               <h3 className="text-base font-semibold mb-2">Pickup, damage and late returns</h3>
-              <p>You get the pickup address and the owner&apos;s contact details once the owner accepts and your card is charged.</p>
+              <p>You get the pickup address once the owner accepts and your card is charged.</p>
               <p className="mt-2">
                 {item.security_deposit > 0
                   ? `There is no deposit to pay. If the item is damaged, lost or not returned, the most your card can be charged is ${money(item.security_deposit)}, and only after we review it.`
