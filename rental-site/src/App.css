@@ -3,6 +3,39 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The site's colors. Components keep Tailwind's names, so this is the only place to change the look:
+   emerald and teal are pine green, slate is sand to dark pine, and amber 400 is the rust of main buttons. */
+@theme {
+  --color-emerald-50: #eef4ef;
+  --color-emerald-100: #d9e7dc;
+  --color-emerald-200: #b5cfbb;
+  --color-emerald-300: #8ab396;
+  --color-emerald-500: #3b7a57;
+  --color-emerald-600: #1f5a40;
+  --color-emerald-700: #1b4332;
+  --color-emerald-800: #163828;
+  --color-emerald-900: #112c20;
+  --color-teal-50: #f3efe4;
+  --color-teal-600: #2c6e5a;
+  --color-teal-700: #1b4332;
+  --color-slate-50: #faf8f3;
+  --color-slate-100: #f3eee3;
+  --color-slate-200: #e6dfd0;
+  --color-slate-300: #d3c9b5;
+  --color-slate-400: #a69c87;
+  --color-slate-500: #6b6a5c;
+  --color-slate-600: #535a4f;
+  --color-slate-700: #3c473e;
+  --color-slate-800: #25342b;
+  --color-slate-900: #14261d;
+  --color-gray-300: #d3c9b5;
+  --color-gray-400: #a69c87;
+  --color-gray-500: #6b6a5c;
+  --color-gray-600: #535a4f;
+  --color-amber-300: #a8461b;
+  --color-amber-400: #bf5222;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -44,22 +77,22 @@
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #1c2a22;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --primary: #1b4332;
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted: #f5f1e8;
+  --muted-foreground: #5f665c;
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: #e3dccc;
+  --input: #d8cfbc;
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);

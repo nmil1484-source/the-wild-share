@@ -173,12 +173,12 @@ def send_booking_email(booking, event):
         <html>
             <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
                 <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                    <h2 style="color: #059669;">{subject}</h2>
+                    <h2 style="color: #1f5a40;">{subject}</h2>
                     <p>Hi {escape(person.first_name) if person else 'there'},</p>
                     <p>{message}</p>
-                    <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">{rows}</div>
-                    <p><a href="{PLATFORM_URL}" style="color: #059669;">Open {PLATFORM_NAME}</a></p>
-                    <p style="color: #6b7280; font-size: 14px;">Support: {SUPPORT_EMAIL}</p>
+                    <div style="background-color: #f5f1e8; padding: 20px; border-radius: 8px; margin: 20px 0;">{rows}</div>
+                    <p><a href="{PLATFORM_URL}" style="color: #1f5a40;">Open {PLATFORM_NAME}</a></p>
+                    <p style="color: #5f665c; font-size: 14px;">Support: {SUPPORT_EMAIL}</p>
                 </div>
             </body>
         </html>
@@ -199,27 +199,27 @@ def send_new_message_notification_email(message, sender, receiver, equipment):
     <html>
         <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <h2 style="color: #059669;">New Message</h2>
+                <h2 style="color: #1f5a40;">New Message</h2>
                 <p>Hi {receiver.first_name},</p>
                 <p>You have a new message from {escape(sender.public_name)}:</p>
                 
-                <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <div style="background-color: #f5f1e8; padding: 20px; border-radius: 8px; margin: 20px 0;">
                     <p><strong>About:</strong> {escape(equipment.name)}</p>
-                    <p style="margin-top: 15px; padding: 15px; background-color: white; border-left: 4px solid #059669;">
+                    <p style="margin-top: 15px; padding: 15px; background-color: white; border-left: 4px solid #1f5a40;">
                         {escape(message.message)}
                     </p>
                 </div>
                 
-                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
+                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e3dccc;">
                     <p style="text-align: center;">
                         <a href="{PLATFORM_URL}" 
-                           style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                           style="background-color: #1f5a40; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
                             Reply to Message
                         </a>
                     </p>
                 </div>
                 
-                <p style="margin-top: 30px; color: #6b7280; font-size: 14px;">
+                <p style="margin-top: 30px; color: #5f665c; font-size: 14px;">
                     To manage your notification preferences, visit your <a href="{PLATFORM_URL}">account settings</a>.
                 </p>
             </div>
@@ -236,16 +236,16 @@ def send_password_reset_email(to_email, reset_link):
     <html>
         <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <h2 style="color: #059669;">Reset Your Password</h2>
+                <h2 style="color: #1f5a40;">Reset Your Password</h2>
                 <p>You asked to reset your password for {PLATFORM_NAME}.</p>
                 <p style="text-align: center; margin: 30px 0;">
                     <a href="{reset_link}"
-                       style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                       style="background-color: #1f5a40; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
                         Reset Password
                     </a>
                 </p>
-                <p style="color: #6b7280; word-break: break-all;">{reset_link}</p>
-                <p style="color: #6b7280; font-size: 14px;">
+                <p style="color: #5f665c; word-break: break-all;">{reset_link}</p>
+                <p style="color: #5f665c; font-size: 14px;">
                     This link expires in 15 minutes. If you didn't ask for it, ignore this email and your password stays the same.
                 </p>
             </div>
@@ -262,10 +262,10 @@ def send_notice(to_email, subject, message):
     <html>
         <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <h2 style="color: #059669;">{escape(subject)}</h2>
+                <h2 style="color: #1f5a40;">{escape(subject)}</h2>
                 <p>{escape(message)}</p>
-                <p><a href="{PLATFORM_URL}" style="color: #059669;">Open {PLATFORM_NAME}</a></p>
-                <p style="color: #6b7280; font-size: 14px;">Support: {SUPPORT_EMAIL}</p>
+                <p><a href="{PLATFORM_URL}" style="color: #1f5a40;">Open {PLATFORM_NAME}</a></p>
+                <p style="color: #5f665c; font-size: 14px;">Support: {SUPPORT_EMAIL}</p>
             </div>
         </body>
     </html>
