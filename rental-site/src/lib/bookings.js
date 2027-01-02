@@ -73,7 +73,7 @@ export const lateFeeText = (fee) =>
 // What a damage report can and can't be for
 export const WEAR_RULE = 'Normal wear is free: light scratches, scuffs, fading, dirt that washes off, and worn tread or grip. '
   + 'Damage means cracks, tears, bends, missing parts, or something that no longer works. '
-  + 'The most you can claim is the repair cost, or what the item was worth used, never the price of a new one.'
+  + 'The most that can be charged is the repair cost, or what the item was worth used, never the price of a new one.'
 
 /** The badge on a booking: an open report says more than "Returned" does */
 export const bookingBadge = (booking) => {

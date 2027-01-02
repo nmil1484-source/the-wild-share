@@ -1010,11 +1010,13 @@ function App() {
                               <strong>Damage report:</strong> {money(booking.damage_amount)}, {booking.damage_status === 'charged' ? 'charged to your card' : 'under review, not charged'}. {booking.damage_note}
                             </p>
                           )}
+                          {booking.damage_status && booking.damage_status !== 'rejected' && booking.damage_answer && <p className="text-sm break-words"><strong>Your answer:</strong> {booking.damage_answer}</p>}
                           {booking.late_status && booking.late_status !== 'rejected' && (
                             <p className="text-sm">
                               <strong>Late return:</strong> {money(booking.late_amount)}, {booking.late_status === 'charged' ? 'charged to your card' : 'under review, not charged'}. {booking.late_note}
                             </p>
                           )}
+                          {booking.late_status && booking.late_status !== 'rejected' && booking.late_answer && <p className="text-sm break-words"><strong>Your answer:</strong> {booking.late_answer}</p>}
                           <ConditionPhotos booking={booking} />
                           {booking.renter_review && (
                             <p className="text-sm flex flex-wrap items-center gap-2">
