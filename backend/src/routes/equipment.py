@@ -4,6 +4,7 @@ import re
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from src import agreements, photos
+from src.allowed_gear import name_problem
 from src.models.user import db, User
 from src.models.equipment import Equipment
 from src.models.review import Review
@@ -282,8 +283,9 @@ def create_equipment():
     
     # Handle image URLs (support both single and multiple)
     import json
-    if location_problem(data):
-        return jsonify({'error': location_problem(data)}), 400
+    problem = name_problem(data['name']) or location_problem(data)
+    if problem:
+        return jsonify({'error': problem}), 400
     image_urls = data.get('image_urls', [])
     if not image_urls and data.get('image_url'):
         image_urls = [data.get('image_url')]
@@ -336,8 +338,9 @@ def update_equipment(equipment_id):
         return jsonify({'error': 'You can only update your own equipment'}), 403
     
     data = request.get_json()
-    if location_problem(data):
-        return jsonify({'error': location_problem(data)}), 400
+    problem = name_problem(data.get('name')) or location_problem(data)
+    if problem:
+        return jsonify({'error': problem}), 400
     
     photos_before = equipment.photos
     

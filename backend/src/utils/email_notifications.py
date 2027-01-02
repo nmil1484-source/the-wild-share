@@ -66,6 +66,20 @@ BOOKING_EMAILS = {
     'cancelled_by_owner': (
         'renter', 'Booking Cancelled',
         'The owner cancelled this booking. Any payment is refunded in full to your card, usually within 5 to 10 business days.'),
+    'pickup_soon_owner': (
+        'owner', 'Your Gear Is Being Picked Up Soon',
+        'This rental is about to start. Agree on a time with the renter, check the gear, and take photos before you hand it over. '
+        'Then press "Mark as Picked Up" under My Equipment.'),
+    'pickup_soon_renter': (
+        'renter', 'Your Pickup Is Coming Up',
+        'This rental is about to start. Agree on a time with the owner, and look the gear over together before you take it.'),
+    'return_soon_owner': (
+        'owner', 'Your Gear Is Due Back Soon',
+        'Agree on a return time with the renter. Check the gear and take photos when it comes back, then press "Mark as Returned" '
+        'under My Equipment. If something is damaged, you have 14 days to report it.'),
+    'return_soon_renter': (
+        'renter', 'Your Return Is Coming Up',
+        'This rental is about to end. Agree on a time with the owner, and bring the gear back clean and complete.'),
     'owner_paid': ('owner', 'Your Payout Is on Its Way', 'We sent your payout to your Stripe account.'),
     'problem_reported': (
         'owner', 'The Renter Reported a Problem',
@@ -98,10 +112,11 @@ def booking_email_details(booking, event, recipient):
             details.append((f'You receive (after the {booking.fee_percent:g}% service fee)', dollars(info['owner_payout'])))
     if event.startswith('problem'):
         details.append(('Problem', booking.problem_note))
-    if event == 'confirmed':
-        owner = info['owner']
-        details += [('Owner', owner['name']), ('Email', owner['email']), ('Phone', owner['phone']),
-                    ('Pickup address', info['pickup_address'])]
+    if event == 'confirmed' or '_soon_' in event:
+        role, other = ('Owner', info['owner']) if recipient == 'renter' else ('Renter', info['renter'])
+        details += [(role, other['name']), ('Email', other.get('email')), ('Phone', other.get('phone'))]
+        if recipient == 'renter':
+            details.append(('Pickup address', info['pickup_address']))
     return [(label, value) for label, value in details if value]
 
 
