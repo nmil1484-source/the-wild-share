@@ -256,6 +256,7 @@ def booking_payment(booking_id):
     
     if sent:
         send_booking_email(booking, 'requested')
+        send_booking_email(booking, 'request_receipt')
     if booking.status in ('cancelled', 'expired', 'declined'):
         return jsonify({'error': 'These dates are no longer available. Your card was not charged.'}), 409
     
@@ -371,6 +372,8 @@ def update_booking_status(booking_id):
     
     if new_status == 'cancelled' and old_status != 'unpaid':
         send_booking_email(booking, 'cancelled_by_owner' if is_owner else 'cancelled_by_renter')
+        if not is_owner:
+            send_booking_email(booking, 'cancelled_receipt' if booking.paid_at else 'request_cancelled')
     elif new_status in ('confirmed', 'declined'):
         send_booking_email(booking, new_status)
     elif new_status == 'completed' and not booking.renter_returned_on:

@@ -191,7 +191,7 @@ def test_card_is_held_then_charged_when_the_owner_accepts(rental):
     assert intent.options['capture_method'] == 'manual' and intent.options['setup_future_usage'] == 'off_session'
     assert again['booking']['status'] == 'unpaid' and rental.emails == []
     hold(rental)
-    assert intent.status == 'requires_capture' and rental.emails == ['requested']
+    assert intent.status == 'requires_capture' and rental.emails == ['requested', 'request_receipt']
     assert rental.set(rental.renter, 'confirmed')[0] == 400
     assert rental.set(rental.owner, 'confirmed')[0] == 200
     assert intent.status == 'succeeded' and rental.get()['paid'] is True
@@ -331,6 +331,7 @@ def test_renter_cancellation_rules(rental, day, refunds, payout):
     rental.clock.day = day
     assert rental.get()['refund_if_cancelled'] == sum(refunds) / 100
     assert rental.set(rental.renter, 'cancelled')[0] == 200
+    assert rental.emails[-2:] == ['cancelled_by_renter', 'cancelled_receipt']
     rental.clock.day = date(2099, 3, 2)
     assert run_jobs(rental) == 0
     assert (rental.stripe.refunds, rental.stripe.transfers) == (refunds, payout)
@@ -354,6 +355,7 @@ def test_cancelling_a_request_releases_the_card(rental):
     hold(rental)
     assert rental.set(rental.renter, 'cancelled')[0] == 200
     assert intent_of(rental, rental.id).status == 'canceled'
+    assert rental.emails[-2:] == ['cancelled_by_renter', 'request_cancelled']
     assert rental.pay()[0] == 409
 
 
