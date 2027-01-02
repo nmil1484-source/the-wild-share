@@ -23,7 +23,15 @@
   --color-slate-200: #e6dfd0;
   --color-slate-300: #d3c9b5;
   --color-slate-400: #a69c87;
+  --color-slate-500: #6b6a5c;
+  --color-slate-600: #535a4f;
+  --color-slate-700: #3c473e;
+  --color-slate-800: #25342b;
   --color-slate-900: #14261d;
+  --color-gray-300: #d3c9b5;
+  --color-gray-400: #a69c87;
+  --color-gray-500: #6b6a5c;
+  --color-gray-600: #535a4f;
   --color-amber-300: #a8461b;
   --color-amber-400: #bf5222;
 }
@@ -142,9 +150,4 @@
   body {
     @apply bg-background text-foreground;
   }
-}
-
-/* Rust buttons need white text */
-button.bg-amber-400 {
-  color: #fff;
 }

@@ -687,7 +687,7 @@ function App() {
                 {[['browse', 'Browse'], ['pricing', 'Pricing'], ['faq', 'Help']].map(([view, name]) => (
                   <Button key={view} variant="ghost" className="text-white hover:bg-white/20 hover:text-white" onClick={() => setCurrentView(view)}>{name}</Button>
                 ))}
-                <Button className="bg-amber-400 font-semibold text-slate-900 hover:bg-amber-300" onClick={listYourGear}>List Your Gear</Button>
+                <Button className="bg-amber-400 font-semibold text-white hover:bg-amber-300" onClick={listYourGear}>List Your Gear</Button>
               </div>
               <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
                 <DialogTrigger asChild>
@@ -823,7 +823,7 @@ function App() {
               Rent bikes, kayaks, tents and more from people near you, or earn money from gear you already own.
             </p>
             <HomeSearch onSearch={openSearch} />
-            <Button size="lg" className="mt-5 h-12 bg-amber-400 text-base font-semibold text-slate-900 hover:bg-amber-300" onClick={listYourGear}>List Your Gear</Button>
+            <Button size="lg" className="mt-5 h-12 bg-amber-400 text-base font-semibold text-white hover:bg-amber-300" onClick={listYourGear}>List Your Gear</Button>
             <p className="mt-2 text-sm">Free to list. You pay {feeText(fee)} only when it rents.</p>
           </div>
         )}
