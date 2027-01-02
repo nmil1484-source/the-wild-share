@@ -116,7 +116,12 @@ def update_profile():
     if 'last_name' in data:
         user.last_name = data['last_name']
     if 'phone' in data:
-        user.phone = data['phone']
+        phone = str(data['phone'] or '').strip()
+        if len(phone) > User.phone.type.length:
+            return jsonify({'error': 'That phone number is too long.'}), 400
+        user.phone = phone
+    if 'share_phone' in data:
+        user.share_phone = data['share_phone'] is True
     if 'user_type' in data:
         user.user_type = data['user_type']
     if 'profile_image_url' in data:

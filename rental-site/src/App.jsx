@@ -900,6 +900,8 @@ function App() {
 
         {currentView === 'equipment' && user && (
           <OwnerDashboard
+            user={user}
+            onUserChange={(saved) => { localStorage.setItem('user', JSON.stringify(saved)); setUser(saved) }}
             listings={myEquipment}
             fee={fee}
             onListingsChange={() => { loadMyEquipment(); loadFeatured() }}
@@ -1095,8 +1097,10 @@ function App() {
                           type="tel"
                           placeholder="(555) 123-4567"
                           value={profileForm.phone}
+                          maxLength={20}
                           onChange={(e) => setProfileForm({...profileForm, phone: e.target.value})}
                         />
+                        <p className="text-xs text-muted-foreground mt-1">Owners get it when they accept your booking. If you rent out gear, choose who sees it under My Equipment.</p>
                       </div>
                     </div>
                   </div>

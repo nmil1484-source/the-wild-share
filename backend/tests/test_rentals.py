@@ -203,6 +203,24 @@ def test_contact_details_and_address_are_shared_only_after_payment(client, renta
     assert rental.call(rental.owner, 'PUT', f'/api/equipment/{rental.item}', location='12 River Road, Bend')[0] == 400
 
 
+def test_owner_chooses_whether_renters_see_their_phone_number(rental):
+    from src.utils.email_notifications import booking_email_details
+    from src.models.booking import Booking
+    from src.models.user import db
+
+    def emailed():
+        with rental.app.app_context():
+            return dict(booking_email_details(db.session.get(Booking, rental.id), 'confirmed', 'renter')).get('Phone')
+    for who, phone in ((rental.owner, '555-0101'), (rental.renter, '555-0202')):
+        assert rental.call(who, 'PUT', '/api/auth/profile', phone=phone)[0] == 200
+    accept(rental)
+    assert (rental.get()['owner']['phone'], emailed()) == (None, None)
+    assert rental.get(rental.owner)['renter']['phone'] == '555-0202'
+    assert rental.call(rental.owner, 'PUT', '/api/auth/profile', share_phone=True)[1]['user']['share_phone'] is True
+    assert (rental.get()['owner']['phone'], emailed()) == ('555-0101', '555-0101')
+    assert rental.call(rental.owner, 'PUT', '/api/auth/profile', phone='5' * 21)[0] == 400
+
+
 def test_only_one_request_can_be_accepted_for_the_same_dates(rental, signup):
     other = signup('other')
     second = rental.request(other)

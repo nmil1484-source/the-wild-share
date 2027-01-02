@@ -63,6 +63,7 @@ const topics = (fee) => [
     ]],
     ['Why are phone numbers hidden in messages?', [
       'We hide phone numbers and email addresses until a booking is accepted and paid. It keeps your details private, and your money protected.',
+      'After that, the renter gets the owner\'s email address. Owners choose under My Equipment whether to share their phone number too.',
     ]],
     ['How do I report a listing or a person?', [
       'Press "Report" on the listing, the person\'s page or your conversation with them. We check every report and do not tell them who sent it.',

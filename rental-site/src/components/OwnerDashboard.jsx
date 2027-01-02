@@ -7,6 +7,7 @@ import { Mountain, Plus } from 'lucide-react'
 import EquipmentForm from './EquipmentForm'
 import OwnerBookings from './OwnerBookings'
 import OwnerPayouts from './OwnerPayouts'
+import PhoneSharing from './PhoneSharing'
 import { Rating } from './Stars'
 import { bookingsAPI, equipmentAPI } from '../lib/api'
 import { dateText, errorText, money } from '../lib/bookings'
@@ -65,7 +66,7 @@ function ListingRow({ item, onOpen, onEdit, onPause, onDelete }) {
 }
 
 /** Everything an owner needs: money, requests and listings */
-export default function OwnerDashboard({ listings, fee, onListingsChange, onOpen, onMessage, requestCount, onAnswered, onBoost }) {
+export default function OwnerDashboard({ user, onUserChange, listings, fee, onListingsChange, onOpen, onMessage, requestCount, onAnswered, onBoost }) {
   const [bookings, setBookings] = useState(null)
   const [tab, setTab] = useState(null)
   const [editing, setEditing] = useState(null) // a listing, or 'new'
@@ -117,6 +118,7 @@ export default function OwnerDashboard({ listings, fee, onListingsChange, onOpen
             <TabsTrigger value="listings">Listings ({listings.length})</TabsTrigger>
           </TabsList>
           <TabsContent value="bookings">
+            <PhoneSharing user={user} onSaved={onUserChange} />
             <OwnerBookings bookings={bookings} onChange={() => { onAnswered(); return loadBookings() }} onMessage={onMessage} />
           </TabsContent>
           <TabsContent value="listings" className="space-y-6">
