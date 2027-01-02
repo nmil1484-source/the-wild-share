@@ -6,6 +6,7 @@ import { bookingsAPI } from '../lib/api'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog.jsx'
 import { useAgreements } from '../lib/agreements'
 import { BookingAgreements, SignedAgreementsDialog } from './Agreement'
+import ExtendDialog from './ExtendDialog'
 import ReportDialog from './ReportDialog'
 import { RenterReviewsDialog, ReviewRenterDialog } from './RenterReviews'
 import { Rating, Stars } from './Stars'
@@ -23,7 +24,7 @@ const ACTIONS = {
   active: [{ status: 'completed', label: 'Mark as Returned' }],
 }
 
-const DAMAGE_STATUS = { requested: 'waiting for our review', charged: 'approved and paid', rejected: 'not approved' }
+const REPORT_STATUS = { requested: 'waiting for our review', charged: 'approved and paid', rejected: 'not approved' }
 
 const canReportDamage = (booking) =>
   ['active', 'completed'].includes(booking.status) && booking.deposit_amount > 0 && !booking.damage_status
@@ -44,7 +45,8 @@ const GROUPS = [
 export default function OwnerBookings({ bookings, onChange, onMessage }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const [damaged, setDamaged] = useState(null)
+  const [reporting, setReporting] = useState(null) // { booking, kind }
+  const [extending, setExtending] = useState(null)
   const [accepting, setAccepting] = useState(null)
   const [signed, setSigned] = useState(null)
   const [reading, setReading] = useState(null)
@@ -71,7 +73,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             <div className="flex justify-between items-start gap-4">
               <div>
                 <CardTitle>{booking.equipment?.name}</CardTitle>
-                <CardDescription>{dateRange(booking.start_date, booking.end_date)}</CardDescription>
+                <CardDescription>{dateRange(booking.start_date, booking.end_date)}{booking.extended_to && `, extended to ${booking.extended_to}`}</CardDescription>
               </div>
               <Badge className={BOOKING_STATUS[booking.status]?.color}>
                 {booking.status === 'pending' ? 'New request' : BOOKING_STATUS[booking.status]?.label || booking.status}
@@ -91,7 +93,9 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             {booking.deposit_amount > 0 && <p><strong>Damage limit:</strong> up to {money(booking.deposit_amount)} for approved damage</p>}
             {booking.problem_status === 'open' && <p className="text-amber-700">The renter reported a problem, so your payout is on hold: {booking.problem_note}</p>}
             {booking.renter_review && <p className="flex flex-wrap items-center gap-2"><strong>Your review:</strong> <Stars value={booking.renter_review.rating} /> {booking.renter_review.text}</p>}
-            {booking.damage_status && <p><strong>Damage report:</strong> {money(booking.damage_amount)}, {DAMAGE_STATUS[booking.damage_status]}</p>}
+            {booking.damage_status && <p><strong>Damage report:</strong> {money(booking.damage_amount)}, {REPORT_STATUS[booking.damage_status]}</p>}
+            {booking.late_status && <p><strong>Late return:</strong> {booking.late_days} {booking.late_days === 1 ? 'day' : 'days'}, {money(booking.late_amount)}, {REPORT_STATUS[booking.late_status]}</p>}
+            {booking.status === 'active' && booking.can_report_late && <p className="text-amber-700">This was due back on {booking.due_back}. If you have it, press &quot;Mark as Returned&quot;. If not, message the renter.</p>}
           </CardContent>
           <CardFooter className="flex gap-2 flex-wrap">
             {(ACTIONS[booking.status] || []).map((action) => (
@@ -103,8 +107,14 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
             <Button size="sm" variant="outline" onClick={() => onMessage(booking.equipment, booking.renter)}>Message Renter</Button>
             {hasAgreements && booking.status !== 'pending' && <Button size="sm" variant="outline" onClick={() => setSigned(booking)}>Agreements</Button>}
             {booking.can_review_renter && <Button size="sm" onClick={() => setReviewing(booking)}>Review Renter</Button>}
+            {['confirmed', 'active'].includes(booking.status) && !booking.late_status && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setExtending(booking)}>Give More Time</Button>
+            )}
+            {booking.can_report_late && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting({ booking, kind: 'late' })}>Report Late Return</Button>
+            )}
             {canReportDamage(booking) && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => setDamaged(booking)}>Report Damage</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting({ booking, kind: 'damage' })}>Report Damage</Button>
             )}
           </CardFooter>
         </Card>
@@ -146,8 +156,9 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
           </DialogContent>
         </Dialog>
       )}
-      {damaged && (
-        <ReportDialog kind="damage" booking={damaged} onClose={() => setDamaged(null)} onSent={() => { setDamaged(null); onChange() }} />
+      {extending && <ExtendDialog booking={extending} onClose={() => setExtending(null)} onSent={() => { setExtending(null); onChange() }} />}
+      {reporting && (
+        <ReportDialog {...reporting} onClose={() => setReporting(null)} onSent={() => { setReporting(null); onChange() }} />
       )}
     </div>
   )

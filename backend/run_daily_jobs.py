@@ -51,30 +51,36 @@ def process(booking):
 
 
 def reminder_due(booking):
-    """'pickup' or 'return', if it is the day before or later and nobody was reminded yet"""
+    """'pickup', 'return' or 'overdue', if it is time and nobody was told yet"""
     if booking.status not in ('confirmed', 'active'):
         return None
     tomorrow = today() + timedelta(days=1)
     if booking.status == 'confirmed' and today() <= booking.start_date <= tomorrow and not booking.pickup_reminded_at:
         return 'pickup'
     # Not on the pickup day itself, so a one-day rental gets this on the day it ends
-    if booking.start_date < today() <= booking.end_date <= tomorrow and not booking.return_reminded_at:
+    if booking.start_date < today() <= booking.due_back <= tomorrow and not booking.return_reminded_at:
         return 'return'
+    # Only once the owner marked it as picked up, or we can't know it is out
+    if booking.status == 'active' and today() > booking.due_back and not booking.overdue_reminded_at:
+        return 'overdue'
     return None
+
+
+EVENTS = {'pickup': 'pickup_soon', 'return': 'return_soon', 'overdue': 'overdue'}
 
 
 def send_reminders():
     """Email the owner and the renter. Returns how many bookings failed"""
     failures = 0
     ids = [row.id for row in db.session.query(Booking.id).filter(
-        Booking.status.in_(('confirmed', 'active')), Booking.end_date >= today(),
-        Booking.start_date <= today() + timedelta(days=1))]
+        Booking.status.in_(('confirmed', 'active')), Booking.start_date <= today() + timedelta(days=1),
+        (Booking.due_back >= today()) | ((Booking.status == 'active') & Booking.overdue_reminded_at.is_(None)))]
     for booking_id in ids:
         try:
             booking = db.session.get(Booking, booking_id, with_for_update=True, populate_existing=True)
             kind = reminder_due(booking) if booking else None
             if kind:
-                sent = [send_booking_email(booking, f'{kind}_soon_{who}') for who in ('owner', 'renter')]
+                sent = [send_booking_email(booking, f'{EVENTS[kind]}_{who}') for who in ('owner', 'renter')]
                 if any(sent):  # otherwise email is down, so try again next time
                     setattr(booking, f'{kind}_reminded_at', datetime.utcnow())
                 print(f'Booking {booking_id}: {kind} reminder, {sum(map(bool, sent))} of 2 sent')

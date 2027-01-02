@@ -11,7 +11,7 @@ import Reviews from './Reviews'
 import SaveButton from './SaveButton'
 import { Rating } from './Stars'
 import { bookingsAPI, equipmentAPI, reviewsAPI } from '../lib/api'
-import { CANCELLATION_RULES, errorText, money } from '../lib/bookings'
+import { CANCELLATION_RULES, errorText, lateFeeText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
 import { listingPath, openHere, profilePath } from '../lib/navigation'
 
@@ -279,13 +279,14 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
               </ul>
             </div>
             <div>
-              <h3 className="text-base font-semibold mb-2">Pickup and damage</h3>
+              <h3 className="text-base font-semibold mb-2">Pickup, damage and late returns</h3>
               <p>You get the pickup address and the owner&apos;s contact details once the owner accepts and your card is charged.</p>
               <p className="mt-2">
                 {item.security_deposit > 0
                   ? `There is no deposit to pay. If the item is damaged, lost or not returned, the most your card can be charged is ${money(item.security_deposit)}, and only after we review it.`
                   : 'There is no deposit to pay, and the owner has not set a damage limit.'}
               </p>
+              <p className="mt-2">{lateFeeText(Math.round(item.daily_price * 150) / 100)}</p>
             </div>
           </section>
           {!isOwner && (

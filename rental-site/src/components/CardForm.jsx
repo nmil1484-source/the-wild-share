@@ -27,6 +27,12 @@ function CardFields({ booking, clientSecret, onHeld, onClose }) {
     onHeld()
   }
 
+  // What the saved card can be charged for later
+  const saved = [
+    booking.deposit_amount > 0 && `up to ${money(booking.deposit_amount)} for damage, loss or gear that is not returned`,
+    booking.late_daily_fee > 0 && `${money(booking.late_daily_fee)} for each day the gear is late, for up to 3 days`,
+  ].filter(Boolean)
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
@@ -37,7 +43,7 @@ function CardFields({ booking, clientSecret, onHeld, onClose }) {
       </div>
       <p className="text-xs text-muted-foreground">
         Your bank holds {money(booking.total_cost)} now. You are charged only if the owner accepts.
-        {booking.deposit_amount > 0 && ` By continuing, you let The Wild Share save this card and charge up to ${money(booking.deposit_amount)} for damage we have reviewed and approved.`}
+        {saved.length > 0 && ` By continuing, you let The Wild Share save this card and charge it ${saved.join(', and ')}, only after we have reviewed and approved it.`}
         {' '}Stripe processes your card, and we never see the number.
       </p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

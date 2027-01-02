@@ -316,6 +316,11 @@ def test_people_are_reminded_once_before_pickup_and_return(rental, monkeypatch):
     assert reminders((2, 28)) == ([], 0) and reminders((3, 1)) == ([], 0)
     assert rental.set(rental.owner, 'active')[0] == 200
     assert reminders((3, 2)) == (back, 0) and reminders((3, 3)) == ([], 0)
+    rental.clock.day = date(2099, 3, 4)
+    run_jobs(rental)
+    assert sent.count('overdue_owner') == sent.count('overdue_renter') == 1
+    run_jobs(rental)
+    assert sent.count('overdue_renter') == 1
 
 
 def test_cancelled_bookings_get_no_reminder(rental):
@@ -374,6 +379,66 @@ def test_damage_is_charged_only_after_an_admin_approves(rental):
     assert rental.call(rental.admin, 'POST', decide, approve=True)[0] == 200
     assert sorted(i.amount for i in rental.stripe.intents.values()) == [2000, 8000]
     assert rental.stripe.transfers == [2000]
+
+
+def test_late_fee_is_charged_only_after_an_admin_approves(rental):
+    assert rental.get()['late_daily_fee'] == 60  # one and a half times $40
+    accept(rental)
+    intent_of(rental, rental.id).payment_method = 'pm_1'
+    url, decide = f'/api/bookings/{rental.id}/late', f'/api/admin/bookings/{rental.id}/late'
+    rental.clock.day = date(2099, 3, 5)  # due back March 3
+    assert rental.call(rental.owner, 'POST', url, returned_on='2099-03-05')[0] == 400  # never picked up
+    rental.set(rental.owner, 'active')
+    assert rental.get()['can_report_late'] is True
+    for bad in ('2099-03-03', '2099-03-06', 'soon', None):
+        assert rental.call(rental.owner, 'POST', url, returned_on=bad, note='x')[0] == 400
+    assert rental.call(rental.renter, 'POST', url, returned_on='2099-03-05')[0] == 404
+    code, body = rental.call(rental.owner, 'POST', url, returned_on='2099-03-05')
+    assert (code, body['booking']['late_days'], body['booking']['late_amount']) == (200, 2, 120)
+    assert rental.call(rental.owner, 'POST', url, returned_on='2099-03-05')[0] == 400
+    assert len(rental.stripe.intents) == 1 and rental.call(rental.owner, 'POST', decide, approve=True)[0] == 403
+    assert rental.call(rental.admin, 'POST', decide, approve=True)[0] == 200
+    assert sorted(i.amount for i in rental.stripe.intents.values()) == [8000, 12000]
+    assert rental.stripe.transfers == [11040]  # minus 8%
+
+
+def test_gear_that_never_comes_back_is_capped_at_three_days(rental):
+    accept(rental)
+    rental.set(rental.owner, 'active')
+    url = f'/api/bookings/{rental.id}/late'
+    rental.clock.day = date(2099, 3, 5)
+    assert rental.call(rental.owner, 'POST', url, note='No answer')[0] == 400  # two days
+    rental.clock.day = date(2099, 3, 12)
+    booking = rental.call(rental.owner, 'POST', url, note='No answer')[1]['booking']
+    assert (booking['late_days'], booking['late_amount']) == (3, 180)
+    assert rental.call(rental.admin, 'POST', f'/api/admin/bookings/{rental.id}/late', approve=False)[0] == 200
+    assert rental.get()['late_status'] == 'rejected' and rental.stripe.transfers == []
+    assert rental.call(rental.owner, 'POST', f'/api/bookings/{rental.id}/damage', note='Gone', amount=50)[0] == 200
+
+
+def test_an_owner_can_agree_to_a_later_return(rental):
+    accept(rental)
+    rental.set(rental.owner, 'active')
+    url, late = f'/api/bookings/{rental.id}/extend', f'/api/bookings/{rental.id}/late'
+    rental.clock.day = date(2099, 3, 4)
+    for bad in ('2099-03-03', 'soon', None, '2199-01-01'):
+        assert rental.call(rental.owner, 'POST', url, return_date=bad)[0] == 400
+    assert rental.call(rental.renter, 'POST', url, return_date='2099-03-06')[0] == 404
+    assert rental.call(rental.owner, 'POST', url, return_date='2099-03-06')[1]['booking']['due_back'] == '2099-03-06'
+    assert rental.call(rental.owner, 'POST', late, returned_on='2099-03-04')[0] == 400
+    dates = rental.call(rental.renter, 'GET', f"/api/equipment/{rental.get()['equipment_id']}/blocked-dates")[1]['blocked_dates']
+    assert '2099-03-06' in dates and '2099-03-07' not in dates
+    rental.clock.day = date(2099, 3, 7)
+    assert rental.call(rental.owner, 'POST', late, returned_on='2099-03-07')[1]['booking']['late_days'] == 1
+    assert rental.call(rental.owner, 'POST', url, return_date='2099-03-09')[0] == 400
+
+
+def test_bookings_from_before_late_fees_have_none(rental):
+    accept(rental)
+    rental.set(rental.owner, 'active')
+    backdate(rental, late_daily_fee=None)
+    rental.clock.day = date(2099, 3, 5)
+    assert rental.call(rental.owner, 'POST', f'/api/bookings/{rental.id}/late', returned_on='2099-03-05')[0] == 400
 
 
 def test_reviews_need_a_paid_finished_rental(rental):
@@ -440,10 +505,12 @@ def test_booking_emails_show_money_and_escape_text(app, rental, monkeypatch):
     with app.app_context():
         booking = db.session.get(Booking, rental.id)
         booking.damage_amount, booking.damage_note, booking.problem_note = 20, '<b>bent</b>', 'torn'
+        booking.late_note, booking.late_days, booking.late_amount = 'It came back late', 2, 120
         for event in mail.BOOKING_EMAILS:
             assert mail.send_booking_email(booking, event) is True
     assert '$73.60' in sent['requested'][1] and rental.renter.email not in sent['requested'][1]
     assert rental.owner.email in sent['confirmed'][1] and '12 River Road' in sent['confirmed'][1]
     assert rental.renter.email in sent['pickup_soon_owner'][1] and 'River Road' not in sent['pickup_soon_owner'][1]
     assert rental.owner.email in sent['pickup_soon_renter'][1] and '12 River Road' in sent['pickup_soon_renter'][1]
+    assert '$120.00' in sent['late_charged'][1] and '$110.40' in sent['late_charged_owner'][1] and '$60.00' in sent['overdue_renter'][1]
     assert '<b>bent' not in sent['damage_reported'][1]

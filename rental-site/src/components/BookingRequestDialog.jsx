@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label.jsx'
 import { BookingAgreements } from './Agreement'
 import CardForm from './CardForm'
 import { bookingsAPI } from '../lib/api'
-import { CANCELLATION_RULES, dateRange, errorText, money } from '../lib/bookings'
+import { CANCELLATION_RULES, dateRange, errorText, lateFeeText, money } from '../lib/bookings'
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
 
@@ -25,6 +25,7 @@ export function PriceSummary({ price }) {
           No deposit to pay. If the item is damaged, lost or not returned, the most your card can be charged is {money(price.deposit_amount)}, and only after we review it.
         </p>
       )}
+      {price.late_daily_fee > 0 && <p className="text-muted-foreground">{lateFeeText(price.late_daily_fee)}</p>}
     </div>
   )
 }
