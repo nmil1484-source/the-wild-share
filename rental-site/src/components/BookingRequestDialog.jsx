@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
 import { BookingAgreements } from './Agreement'
 import CardForm from './CardForm'
+import RentalTermsNote from './RentalTermsNote'
 import { bookingsAPI } from '../lib/api'
 import { CANCELLATION_RULES, dateRange, errorText, lateFeeText, money } from '../lib/bookings'
 
@@ -113,6 +114,8 @@ export default function BookingRequestDialog({ equipment, dates, booking: unfini
                 ))}
               </ul>
             </div>
+
+            <RentalTermsNote />
 
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
