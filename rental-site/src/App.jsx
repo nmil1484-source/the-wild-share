@@ -923,6 +923,7 @@ function App() {
             onManage={() => setCurrentView('equipment')}
             onRequest={startBooking}
             onMessage={openConversation}
+            onOpen={openListing}
             onOpenProfile={openProfile}
             onReport={reportTo}
           />

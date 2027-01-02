@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
 
+from src.models.booking import Booking
 from src.models.equipment import Equipment
 from src.models.review import Review
 from src.models.saved_item import SavedItem
@@ -32,6 +33,8 @@ def get_profile(user_id):
         'member_since': user.created_at.isoformat() if user.created_at else None,
         'average_rating': round(sum(r.owner_rating for r in reviews) / len(reviews), 1) if reviews else 0,
         'review_count': len(reviews),
+        'rentals_completed': Booking.query.join(Equipment).filter(
+            Equipment.owner_id == user_id, Booking.status == 'completed', Booking.paid_at.isnot(None)).count(),
         'listings': [item.to_dict() for item in listings],
         'reviews': [{**review.to_dict(), 'equipment_name': review.equipment.name} for review in reviews]
     }), 200

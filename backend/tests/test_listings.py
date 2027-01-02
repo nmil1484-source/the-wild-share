@@ -136,6 +136,7 @@ def test_profile_shows_only_public_details(app, client, signup, listing):
     owner, item = listing
     profile = client.get(f'/api/users/{owner.id}').get_json()
     assert profile['name'] == 'owner T.' and [e['id'] for e in profile['listings']] == [item]
+    assert profile['rentals_completed'] == 0
     text = str(profile)
     assert owner.email not in text and '555-0100' not in text and '541-555-0101' not in text
     assert client.get(f"/api/users/{signup('renter').id}").status_code == 404

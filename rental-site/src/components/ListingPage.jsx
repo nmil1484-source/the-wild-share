@@ -10,8 +10,9 @@ import { PriceSummary } from './BookingRequestDialog'
 import Reviews from './Reviews'
 import SaveButton from './SaveButton'
 import { Rating } from './Stars'
+import EquipmentCard from './EquipmentCard'
 import RentalTermsNote from './RentalTermsNote'
-import { bookingsAPI, equipmentAPI, reviewsAPI } from '../lib/api'
+import { bookingsAPI, equipmentAPI, reviewsAPI, usersAPI } from '../lib/api'
 import { CANCELLATION_RULES, errorText, lateFeeText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
 import { listingPath, openHere, profilePath } from '../lib/navigation'
@@ -164,13 +165,45 @@ function OwnerCard({ owner, onOpen }) {
           {owner.member_since && <span>Member since {new Date(owner.member_since).getFullYear()}</span>}
         </div>
         {owner.bio && <p className="whitespace-pre-line break-words">{owner.bio}</p>}
+        <Button asChild variant="outline" size="sm" className="mt-2">
+          <a href={profilePath(owner.id)} onClick={(e) => openHere(e, () => onOpen(owner.id))}>View Profile</a>
+        </Button>
       </div>
     </div>
   )
 }
 
+const MORE_SHOWN = 3
+
+/** Other things the same person rents out. Nothing shows if this is the only one, or if it can't load. */
+function MoreFromOwner({ item, onOpen, onOpenProfile }) {
+  const { id, name } = item.owner
+  const [others, setOthers] = useState([])
+
+  useEffect(() => {
+    let active = true
+    usersAPI.getProfile(id).then(({ data }) => { if (active) setOthers(data.listings.filter((other) => other.id !== item.id)) }).catch(() => {})
+    return () => { active = false }
+  }, [id, item.id])
+
+  if (others.length === 0) return null
+  return (
+    <section className="mt-12 border-t pt-8">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-xl font-semibold">More gear from {name}</h3>
+        {others.length > MORE_SHOWN && (
+          <Button asChild variant="outline" size="sm"><a href={profilePath(id)} onClick={(e) => openHere(e, () => onOpenProfile(id))}>See All {others.length + 1} Items</a></Button>
+        )}
+      </div>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {others.slice(0, MORE_SHOWN).map((other) => <EquipmentCard key={other.id} item={other} onOpen={onOpen} />)}
+      </div>
+    </section>
+  )
+}
+
 /** One listing, at its own address. `version` changes when a booking may have taken some days. */
-export default function ListingPage({ listingId, user, version, onBack, onManage, onRequest, onMessage, onOpenProfile, onReport }) {
+export default function ListingPage({ listingId, user, version, onBack, onManage, onRequest, onMessage, onOpen, onOpenProfile, onReport }) {
   const [item, setItem] = useState(null)
   const [dates, setDates] = useState({ blocked_dates: [] })
   const [reviews, setReviews] = useState([])
@@ -246,6 +279,7 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <Rating value={item.average_rating} count={reviews.length} />
             {item.location && <span>📍 {item.location}</span>}
+            {item.owner && <span>Owned by <a href={profilePath(item.owner.id)} className="font-medium text-foreground underline hover:text-emerald-700" onClick={(e) => openHere(e, () => onOpenProfile(item.owner.id))}>{item.owner.name}</a></span>}
             <Badge className="bg-emerald-600">{categoryName(item.category)}</Badge>
           </div>
         </div>
@@ -314,6 +348,7 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
           </Card>
         </aside>
       </div>
+      {item.owner && <MoreFromOwner item={item} onOpen={onOpen} onOpenProfile={onOpenProfile} />}
       {!isOwner && item.can_book && !bookingInView && (
         <div className="md:hidden fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <p><strong className="text-lg">${item.daily_price}</strong> <span className="text-sm text-muted-foreground">per day</span></p>

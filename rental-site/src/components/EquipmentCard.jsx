@@ -4,7 +4,7 @@ import { Mountain, Shield } from 'lucide-react'
 import SaveButton from './SaveButton'
 import { Rating } from './Stars'
 import { categoryName } from '../lib/categories'
-import { listingPath, openHere } from '../lib/navigation'
+import { listingPath, openHere, profilePath, visit } from '../lib/navigation'
 
 /** One listing in a grid. The whole card opens its page, with `dates` already chosen if given. */
 export default function EquipmentCard({ item, dates, onOpen }) {
@@ -38,7 +38,7 @@ export default function EquipmentCard({ item, dates, onOpen }) {
         <span><span className="text-lg font-bold text-emerald-600">${item.daily_price}</span><span className="text-sm text-muted-foreground"> / day</span></span>
         {item.owner && (
           <span className="flex items-center gap-1 text-sm text-muted-foreground truncate">
-            {item.owner.name}
+            <a href={profilePath(item.owner.id)} title={`See ${item.owner.name}'s page`} className="relative z-10 truncate underline hover:text-emerald-700" onClick={(e) => openHere(e, () => visit(profilePath(item.owner.id)))}>{item.owner.name}</a>
             {item.owner.is_identity_verified && <Shield className="h-3.5 w-3.5 text-emerald-600" aria-label="Identity verified" />}
           </span>
         )}

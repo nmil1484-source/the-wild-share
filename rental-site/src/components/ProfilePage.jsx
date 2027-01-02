@@ -41,13 +41,14 @@ export default function ProfilePage({ userId, viewerId, onOpen, onReport }) {
             <Rating value={person.average_rating} count={person.review_count} />
             {place && <span>📍 {place}</span>}
             {person.member_since && <span>Member since {new Date(person.member_since).getFullYear()}</span>}
+            {person.rentals_completed > 0 && <span>{person.rentals_completed} {person.rentals_completed === 1 ? 'rental' : 'rentals'} completed</span>}
             {person.is_identity_verified && <span className="flex items-center gap-1"><Shield className="h-4 w-4 text-emerald-600" />Identity verified</span>}
           </div>
           {person.bio && <p className="whitespace-pre-line break-words max-w-2xl">{person.bio}</p>}
         </div>
       </section>
       <section>
-        <h3 className="text-xl font-semibold mb-4">Equipment from {person.name}</h3>
+        <h3 className="text-xl font-semibold mb-4">Gear from {person.name} ({person.listings.length})</h3>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {person.listings.map((item) => <EquipmentCard key={item.id} item={item} onOpen={onOpen} />)}
         </div>
