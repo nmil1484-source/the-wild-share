@@ -29,6 +29,8 @@ class Booking(db.Model):
     damage_note = db.Column(db.Text)
     damage_status = db.Column(db.String(20))  # requested, charged, rejected
     damage_intent_id = db.Column(db.String(255))
+    pickup_reminded_at = db.Column(db.DateTime)
+    return_reminded_at = db.Column(db.DateTime)
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

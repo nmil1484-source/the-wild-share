@@ -295,6 +295,41 @@ def test_daily_job_picks_up_interrupted_steps(rental):
     assert run_jobs(rental) == 0 and rental.get()['status'] == 'confirmed'
 
 
+def test_people_are_reminded_once_before_pickup_and_return(rental, monkeypatch):
+    import run_daily_jobs
+    sent, working = [], [False]
+    monkeypatch.setattr(run_daily_jobs, 'send_booking_email', lambda booking, event: sent.append(event) or working[0])
+
+    def reminders(day):
+        sent.clear()
+        rental.clock.day = date(2099, *day)
+        failures = run_jobs(rental)
+        return [event for event in sent if '_soon_' in event], failures
+    hold(rental)
+    assert reminders((2, 28)) == ([], 0)  # not accepted yet
+    assert rental.set(rental.owner, 'confirmed')[0] == 200
+    pickup, back = (['%s_soon_owner' % kind, '%s_soon_renter' % kind] for kind in ('pickup', 'return'))
+    assert reminders((2, 27)) == ([], 0)
+    assert reminders((2, 28)) == (pickup, 1)  # email is down
+    working[0] = True
+    assert reminders((2, 28)) == (pickup, 0)
+    assert reminders((2, 28)) == ([], 0) and reminders((3, 1)) == ([], 0)
+    assert rental.set(rental.owner, 'active')[0] == 200
+    assert reminders((3, 2)) == (back, 0) and reminders((3, 3)) == ([], 0)
+
+
+def test_cancelled_bookings_get_no_reminder(rental):
+    accept(rental)
+    assert rental.set(rental.owner, 'cancelled')[0] == 200
+    rental.emails.clear()
+    rental.clock.day = date(2099, 2, 28)
+    import run_daily_jobs
+    from src.models.booking import Booking
+    from src.models.user import db
+    with rental.app.app_context():
+        assert run_daily_jobs.reminder_due(db.session.get(Booking, rental.id)) is None
+
+
 def test_starting_over_replaces_an_unfinished_checkout(rental):
     rental.pay()
     second = rental.request()
@@ -389,4 +424,6 @@ def test_booking_emails_show_money_and_escape_text(app, rental, monkeypatch):
             assert mail.send_booking_email(booking, event) is True
     assert '$73.60' in sent['requested'][1] and rental.renter.email not in sent['requested'][1]
     assert rental.owner.email in sent['confirmed'][1] and '12 River Road' in sent['confirmed'][1]
+    assert rental.renter.email in sent['pickup_soon_owner'][1] and 'River Road' not in sent['pickup_soon_owner'][1]
+    assert rental.owner.email in sent['pickup_soon_renter'][1] and '12 River Road' in sent['pickup_soon_renter'][1]
     assert '<b>bent' not in sent['damage_reported'][1]

@@ -76,6 +76,9 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
           <DialogTitle>{item ? 'Edit Listing' : 'List New Equipment'}</DialogTitle>
           <DialogDescription>Listing is free. Clear photos and honest details get the most requests.</DialogDescription>
         </DialogHeader>
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Outdoor gear only.</strong> No cars, trucks, motorcycles, ATVs, motorboats or other motor vehicles, and no household appliances.
+        </p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <Label htmlFor="equipment_images">Photos ({photos.length} of {MAX_PHOTOS})</Label>

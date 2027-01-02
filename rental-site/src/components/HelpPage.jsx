@@ -39,9 +39,17 @@ const topics = (fee) => [
       'Open My Equipment and press "List New Equipment". Add photos, a description, a price and your city. The listing shows up in Browse right away.',
       'People can book it once you connect a bank account through Stripe, which you also do under My Equipment.',
     ]],
+    ['What can\'t I list?', [
+      'Motor vehicles, such as cars, trucks, motorcycles, dirt bikes, ATVs, snowmobiles, jet skis, motorboats and RVs. Household appliances, such as washers, refrigerators and ovens.',
+      'Gear that goes with them is fine, such as a bike rack or a roof tent. So are camping versions, such as a camp stove or a 12-volt fridge, and electric bicycles.',
+      'If you see something that should not be here, press "Report" on the listing. We remove listings that break this rule.',
+    ]],
     ['What does it cost?', [
       `Listing is free. When an item rents, ${feeText(fee)} comes out of your payout. The renter pays nothing on top of your price.`,
       'Boosts are optional. They put an item at the top of Browse, labeled Promoted.',
+    ]],
+    ['Will I be reminded about a pickup?', [
+      'Yes. We email you and the renter the day before pickup, and again before the gear is due back.',
     ]],
     ['When do I get paid?', [
       'We send your money to your Stripe account the day after pickup. Stripe then pays it into your bank account. If the renter reports a problem, we hold it until we have looked into it.',

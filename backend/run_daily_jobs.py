@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Expire old requests and pay owners. Run once a day, for example as a Railway cron job:
+Expire old requests, pay owners, and remind people about pickups and returns. Run once a day, for example as a Railway cron job:
 
     python backend/run_daily_jobs.py
 
@@ -50,6 +50,43 @@ def process(booking):
     return None
 
 
+def reminder_due(booking):
+    """'pickup' or 'return', if it is the day before or later and nobody was reminded yet"""
+    if booking.status not in ('confirmed', 'active'):
+        return None
+    tomorrow = today() + timedelta(days=1)
+    if booking.status == 'confirmed' and today() <= booking.start_date <= tomorrow and not booking.pickup_reminded_at:
+        return 'pickup'
+    # Not on the pickup day itself, so a one-day rental gets this on the day it ends
+    if booking.start_date < today() <= booking.end_date <= tomorrow and not booking.return_reminded_at:
+        return 'return'
+    return None
+
+
+def send_reminders():
+    """Email the owner and the renter. Returns how many bookings failed"""
+    failures = 0
+    ids = [row.id for row in db.session.query(Booking.id).filter(
+        Booking.status.in_(('confirmed', 'active')), Booking.end_date >= today(),
+        Booking.start_date <= today() + timedelta(days=1))]
+    for booking_id in ids:
+        try:
+            booking = db.session.get(Booking, booking_id, with_for_update=True, populate_existing=True)
+            kind = reminder_due(booking) if booking else None
+            if kind:
+                sent = [send_booking_email(booking, f'{kind}_soon_{who}') for who in ('owner', 'renter')]
+                if any(sent):  # otherwise email is down, so try again next time
+                    setattr(booking, f'{kind}_reminded_at', datetime.utcnow())
+                print(f'Booking {booking_id}: {kind} reminder, {sum(map(bool, sent))} of 2 sent')
+                failures += not all(sent)
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            failures += 1
+            print(f'Booking {booking_id} reminder failed: {e}', file=sys.stderr)
+    return failures
+
+
 def run():
     """Returns how many bookings failed"""
     failures = 0
@@ -69,7 +106,7 @@ def run():
             db.session.rollback()
             failures += 1
             print(f'Booking {booking_id} failed: {e}', file=sys.stderr)
-    return failures
+    return failures + send_reminders()
 
 
 if __name__ == '__main__':
