@@ -77,7 +77,7 @@ export default function EquipmentForm({ item, fee, onClose, onSaved }) {
           <DialogDescription>Listing is free. Clear photos and honest details get the most requests.</DialogDescription>
         </DialogHeader>
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <strong>Outdoor gear only.</strong> No cars, trucks, motorcycles, ATVs, motorboats or other motor vehicles, and no household appliances.
+          <strong>Outdoor gear only.</strong> No cars, trucks, motorcycles, ATVs, motorboats or other motor vehicles, no household appliances, no weapons, and no climbing, scuba or avalanche gear.
         </p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
