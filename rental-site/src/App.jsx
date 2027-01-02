@@ -995,7 +995,7 @@ function App() {
         )}
 
         {currentView === 'messages' && user && (
-          <Messages user={user} start={startConversation} onChange={loadUnreadCount} onReport={reportTo} />
+          <Messages user={user} start={startConversation} onChange={loadUnreadCount} onReport={reportTo} onOpenListing={openListing} />
         )}
 
         {currentView === 'profile' && user && (
