@@ -35,6 +35,7 @@ import { categories } from './lib/categories'
 import { uploadPhotos } from './lib/photos'
 import { PRIVATE_VIEWS, useNavigation } from './lib/navigation'
 import { SavedProvider, useSavedItems } from './lib/saved'
+import { ask, tell } from './lib/popups'
 import AdminDashboard from './components/AdminDashboard'
 import PricingPage from './components/PricingPage'
 import BoostSelectionModal from './components/BoostSelectionModal'
@@ -285,7 +286,7 @@ function App() {
     setLoading(true);
     try {
       await reviewsAPI.createReview(reviewingBooking.id, reviewForm);
-      alert('Review submitted successfully!');
+      tell('Thank you. Your review is saved.');
       setShowReviewDialog(false);
       setReviewingBooking(null);
       setReviewForm({
@@ -296,7 +297,7 @@ function App() {
       });
       await loadMyBookings();
     } catch (error) {
-      alert(error.response?.data?.error || 'Failed to submit review');
+      tell(error.response?.data?.error || 'Failed to submit review');
     } finally {
       setLoading(false);
     }
@@ -314,7 +315,7 @@ function App() {
 
   const handleAuth = async (e) => {
     if (authMode === 'register' && !agreements.signup && !authForm.terms_agreed) {
-      alert('You must agree to the Terms of Service and Privacy Policy to create an account.');
+      tell('You must agree to the Terms of Service and Privacy Policy to create an account.');
       return;
     }
     e.preventDefault()
@@ -323,7 +324,7 @@ function App() {
       if (authMode === 'forgot-password') {
         // Request password reset
         const response = await authAPI.requestPasswordReset({ email: authForm.email })
-        alert(response.data.message)
+        tell(response.data.message)
         // In development, show the reset link
         if (response.data.reset_link) {
           console.log('Reset link:', response.data.reset_link)
@@ -338,7 +339,7 @@ function App() {
       } else if (authMode === 'reset-password') {
         // Reset password with token
         await authAPI.resetPassword({ token: resetToken, new_password: authForm.password })
-        alert('Password reset successful! You can now log in with your new password.')
+        tell('Your password is changed. You can sign in with it now.')
         setAuthMode('login')
         setResetToken('')
         setAuthForm({ email: resetEmail, password: '', first_name: '', last_name: '', phone: '', user_type: 'both' })
@@ -360,7 +361,7 @@ function App() {
         loadMyBookings()
       }
     } catch (error) {
-      alert(error.response?.data?.error || 'Authentication failed')
+      tell(error.response?.data?.error || 'Authentication failed')
     } finally {
       setLoading(false)
     }
@@ -380,9 +381,9 @@ function App() {
       // Open Stripe Identity verification in new window
       // Browsers may block a new window here, and then this page goes there itself
       if (!window.open(response.data.url, '_blank')) window.location.href = response.data.url;
-      else alert('Verification window opened! Complete the verification process and then refresh this page.');
+      else tell('The ID check opened in a new window. Finish it there, then refresh this page.');
     } catch (error) {
-      alert(error.response?.data?.error || 'Failed to start verification');
+      tell(error.response?.data?.error || 'Failed to start verification');
     } finally {
       setLoading(false);
     }
@@ -409,13 +410,13 @@ function App() {
     // Validate file type
     const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp']
     if (!allowedTypes.includes(file.type)) {
-      alert('Invalid file type. Please upload PNG, JPG, GIF, or WEBP')
+      tell('Invalid file type. Please upload PNG, JPG, GIF, or WEBP')
       return
     }
     
     // Validate file size (5MB)
     if (file.size > 5 * 1024 * 1024) {
-      alert('File too large. Maximum size is 5MB')
+      tell('File too large. Maximum size is 5MB')
       return
     }
     
@@ -447,21 +448,21 @@ function App() {
     const message = booking.status === 'confirmed'
       ? `Cancel this booking? You will get ${money(booking.refund_if_cancelled)} of ${money(booking.total_cost)} back.`
       : 'Cancel this request? You will not be charged.'
-    if (!confirm(message)) return
+    if (!await ask(message, booking.status === 'confirmed' ? 'Cancel Booking' : 'Cancel Request')) return
     try {
       await bookingsAPI.updateStatus(booking.id, 'cancelled')
     } catch (error) {
-      alert(error.response?.data?.error || 'Failed to cancel booking')
+      tell(error.response?.data?.error || 'Failed to cancel booking')
     }
     await loadMyBookings()
   }
 
   const handleConfirmReturn = async (booking) => {
-    if (!confirm('Did you give this back to the owner? We will record that it was returned today.')) return
+    if (!await ask('Did you give this back to the owner? We will record that it was returned today.', 'Yes, I Returned It')) return
     try {
       await bookingsAPI.confirmReturn(booking.id)
     } catch (error) {
-      alert(error.response?.data?.error || 'We could not save this. Please try again.')
+      tell(error.response?.data?.error || 'We could not save this. Please try again.')
     }
     await loadMyBookings()
   }
@@ -469,7 +470,7 @@ function App() {
   // Boost purchase handler
   const handleBoostPurchase = async (equipmentId, boostType) => {
     if (!equipmentId) {
-      alert('Please select an equipment to boost')
+      tell('Please select an equipment to boost')
       return
     }
     
@@ -494,12 +495,12 @@ function App() {
         // Redirect to Stripe checkout
         window.location.href = data.checkout_url
       } else {
-        alert(data.error || 'Failed to create checkout session')
+        tell(data.error || 'Failed to create checkout session')
         setLoading(false)
       }
     } catch (error) {
       console.error('Boost purchase error:', error)
-      alert('Error creating checkout session: ' + error.message)
+      tell('Error creating checkout session: ' + error.message)
       setLoading(false)
     }
   }
@@ -523,16 +524,16 @@ function App() {
       const data = await response.json()
       
       if (response.ok) {
-        alert(`🎉 Boost activated successfully! Your equipment will be featured until ${new Date(data.expires_at).toLocaleDateString()}`)
+        tell(`🎉 Boost activated successfully! Your equipment will be featured until ${new Date(data.expires_at).toLocaleDateString()}`)
         setCurrentView('equipment')
         loadMyEquipment()
         loadFeatured()
       } else {
-        alert(data.error || 'Failed to activate boost')
+        tell(data.error || 'Failed to activate boost')
       }
     } catch (error) {
       console.error('Boost success error:', error)
-      alert('Error activating boost: ' + error.message)
+      tell('Error activating boost: ' + error.message)
     } finally {
       setLoading(false)
     }
@@ -554,16 +555,16 @@ function App() {
       setUser(response.data.user)
       setProfileImage(null)
       setProfileImagePreview('')
-      alert('Profile updated successfully!')
+      tell('Your profile is saved.')
     } catch (error) {
-      alert(error.response?.data?.error || 'Failed to update profile')
+      tell(error.response?.data?.error || 'Failed to update profile')
     } finally {
       setLoading(false)
     }
   }
 
   const handleDeleteAccount = async () => {
-    if (!confirm('Are you sure you want to delete your account? This cannot be undone.')) {
+    if (!await ask('Are you sure you want to delete your account? This cannot be undone.', 'Delete Account')) {
       return
     }
     
@@ -576,10 +577,10 @@ function App() {
       setMyBookings([])
       setCurrentView('browse')
       setShowDeleteConfirm(false)
-      alert('Account deleted successfully')
+      tell('Your account is deleted.')
       loadFeatured()
     } catch (error) {
-      alert(error.response?.data?.error || 'Failed to delete account')
+      tell(error.response?.data?.error || 'Failed to delete account')
     } finally {
       setLoading(false)
     }

@@ -12,6 +12,7 @@ import SaveButton from './SaveButton'
 import { Rating } from './Stars'
 import EquipmentCard from './EquipmentCard'
 import RentalTermsNote from './RentalTermsNote'
+import { tell } from '../lib/popups'
 import { bookingsAPI, equipmentAPI, reviewsAPI, usersAPI } from '../lib/api'
 import { CANCELLATION_RULES, errorText, lateFeeText, money } from '../lib/bookings'
 import { categoryName, CONDITIONS } from '../lib/categories'
@@ -261,7 +262,7 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
       }
     } catch (err) {
       // Closing the share sheet is not a failure
-      if (err.name !== 'AbortError') window.prompt('Copy this link', link)
+      if (err.name !== 'AbortError') tell(`Copy this link: ${link}`)
     }
   }
 

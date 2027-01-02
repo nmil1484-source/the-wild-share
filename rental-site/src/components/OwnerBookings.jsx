@@ -10,6 +10,7 @@ import { BookingAgreements, SignedAgreementsDialog } from './Agreement'
 import { ConditionPhotos, ConditionPhotosDialog } from './ConditionPhotos'
 import ExtendDialog from './ExtendDialog'
 import ReportDialog from './ReportDialog'
+import { ask } from '../lib/popups'
 import { RenterReviewsDialog, ReviewRenterDialog } from './RenterReviews'
 import { Rating, Stars } from './Stars'
 import { bookingBadge, dateRange, dateText, errorText, money, monthText, phoneText, returnText } from '../lib/bookings'
@@ -59,7 +60,7 @@ export default function OwnerBookings({ bookings, onChange, onMessage }) {
   const hasAgreements = Boolean(useAgreements().rental)
 
   const update = async (booking, action) => {
-    if (action.confirm && !confirm(action.confirm)) return
+    if (action.confirm && !await ask(action.confirm, action.label)) return
     setAccepting(null)
     setPhotographing(null)
     setBusy(true)
