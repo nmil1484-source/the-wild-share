@@ -98,7 +98,8 @@ const topics = (fee) => [
       'Press "Report" on the listing, the person\'s page or your conversation with them. We check every report and do not tell them who sent it.',
     ]],
     ['Is insurance included?', [
-      'No. Check whether your own home, renters or travel insurance covers rented gear.',
+      'No. We do not insure gear or people. The rental terms and the damage limit say who owes what, but they are not insurance and do not promise that a loss will be paid.',
+      'Renters and owners should each ask their own insurer what is covered. A home policy may not cover gear you rent out.',
     ]],
     ['What should I check at pickup?', [
       'Look the gear over together, try anything with brakes, straps or a motor, and add photos to the booking under My Bookings. Ask the owner to show you how it works. If something looks unsafe, do not use it, and report the problem.',
