@@ -14,10 +14,11 @@ To turn it on:
 | `listing.md` | An owner, each time they add a listing |
 | `rental.md` | The renter with each request, and the owner when accepting it |
 | `release.md` | The renter with each request, and any other adult who will use the gear |
-| `card.md` | The renter, before adding a card, when the item has a deposit |
+| `card.md` | The renter with each request, before adding a card. Covers approved damage and late fees |
 
 Above the `---` line: `title`, `version`, one `check` line for each box to tick, and `sign: yes` to ask for a typed name.
 Below it, the text may use `## headings`, `- lists`, `**bold**` and these details of the booking:
-`{{renter}}`, `{{owner}}`, `{{item}}`, `{{pickup}}`, `{{return}}`, `{{price}}` and `{{deposit}}`.
+`{{renter}}`, `{{owner}}`, `{{item}}`, `{{pickup}}`, `{{return}}`, `{{price}}`, `{{deposit}}` (the damage limit),
+`{{late_fee}}` (for each late day) and `{{late_days}}` (the most days charged).
 
 Every acceptance is stored with the exact text shown, so changing a file never changes what someone already accepted.

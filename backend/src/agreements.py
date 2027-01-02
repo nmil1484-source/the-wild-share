@@ -11,6 +11,7 @@ import re
 from flask import request
 
 from src.models.agreement import Agreement
+from src.models.booking import Booking
 from src.models.user import db
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'agreements')
@@ -61,6 +62,8 @@ def booking_details(booking):
         'return': booking.end_date.isoformat(),
         'price': f'${booking.total_cost:.2f}',
         'deposit': f'${booking.deposit_amount:.2f}',
+        'late_fee': f'${booking.late_daily_fee or 0:.2f}',
+        'late_days': str(Booking.LATE_DAYS_MAX),
     }
 
 
@@ -113,9 +116,7 @@ def missing(booking, user_id):
     """Kinds this person still has to accept before the booking can go on"""
     if not DOCUMENTS:
         return []
-    if user_id == booking.renter_id:
-        needed = ['rental', 'release'] + (['card'] if booking.deposit_amount > 0 else [])
-    else:
-        needed = ['rental']
+    # The saved card can be charged for a late return even when the damage limit is $0
+    needed = ['rental', 'release', 'card'] if user_id == booking.renter_id else ['rental']
     accepted = {kind for kind, in db.session.query(Agreement.kind).filter_by(booking_id=booking.id, user_id=user_id)}
     return [kind for kind in needed if kind not in accepted]

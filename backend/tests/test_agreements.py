@@ -69,6 +69,7 @@ def test_a_rental_needs_every_signature(client, rental, switched_on, monkeypatch
     documents = needed(rental, renter)
     assert [d['kind'] for d in documents] == ['rental', 'release', 'card']
     assert '2099-03-01 to 2099-03-03' in documents[1]['body'] and '$50.00' in documents[2]['checks'][0]
+    assert f"${rental.get()['late_daily_fee']:.2f} for each late day, for up to 3 days" in documents[2]['checks'][0]
     release = documents[1]
     assert accept(rental, renter, release, name=' ')[0] == 400
     assert accept(rental, renter, release, checks=[True, True, False])[0] == 400
@@ -123,3 +124,17 @@ def test_a_hold_from_before_the_switch_waits_for_signatures(rental, monkeypatch)
     for document in needed(rental, rental.renter):
         accept(rental, rental.renter, document)
     assert rental.pay()[1]['booking']['status'] == 'pending'
+
+
+def test_the_card_agreement_is_needed_without_a_damage_limit(client, rental, switched_on):
+    from src.models.booking import Booking, db
+    with client.application.app_context():
+        db.session.get(Booking, rental.id).deposit_amount = 0
+        db.session.commit()
+    documents = needed(rental, rental.renter)
+    assert [d['kind'] for d in documents] == ['rental', 'release', 'card']
+    for document in documents[:2]:
+        accept(rental, rental.renter, document)
+    assert rental.pay()[0] == 400
+    accept(rental, rental.renter, documents[2])
+    assert rental.pay()[0] == 200
