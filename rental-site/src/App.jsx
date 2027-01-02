@@ -1570,7 +1570,7 @@ function App() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-muted-foreground">
-                    The renter is responsible for obtaining appropriate insurance coverage if desired. The Wild Share and equipment owners do not provide insurance coverage for rented equipment.
+                    The renter is responsible for obtaining appropriate insurance coverage if desired. The Wild Share and equipment owners do not provide insurance coverage for rented equipment. These terms and the damage limit are not insurance, and do not promise that a loss will be paid.
                   </p>
                   <p className="text-muted-foreground">
                     We strongly recommend renters verify their personal insurance policies or obtain rental insurance to cover potential damages, loss, or liability.

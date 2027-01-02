@@ -10,6 +10,7 @@ import { PriceSummary } from './BookingRequestDialog'
 import Reviews from './Reviews'
 import SaveButton from './SaveButton'
 import { Rating } from './Stars'
+import RentalTermsNote from './RentalTermsNote'
 import { bookingsAPI, equipmentAPI, reviewsAPI } from '../lib/api'
 import { CANCELLATION_RULES, errorText, lateFeeText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
@@ -287,6 +288,7 @@ export default function ListingPage({ listingId, user, version, onBack, onManage
                   : 'There is no deposit to pay, and the owner has not set a damage limit.'}
               </p>
               <p className="mt-2">{lateFeeText(Math.round(item.daily_price * 150) / 100)}</p>
+              <div className="mt-2"><RentalTermsNote /></div>
             </div>
           </section>
           {!isOwner && (
