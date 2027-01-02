@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion.jsx'
 import { Input } from '@/components/ui/input.jsx'
-import { CANCELLATION_RULES, feeText } from '../lib/bookings'
+import { CANCELLATION_RULES, feeText, WEAR_RULE } from '../lib/bookings'
 
 const SUPPORT = 'support@thewildshare.com'
 
@@ -33,6 +33,11 @@ const topics = (fee) => [
     ]],
     ['Why can\'t I rent a more expensive item?', [
       'New renters can rent items up to $100 a day. The limit goes up as you complete rentals, and goes away once you verify your identity on your profile.',
+    ]],
+    ['What if the owner says I damaged something?', [
+      'You are not charged when they report it. We email you, and you have 2 days to press "Answer Damage Report" under My Bookings, give your side and add photos. We compare the photos from before and after, then decide.',
+      WEAR_RULE,
+      'Add your own photos at pickup and again at return. They are the best protection you have.',
     ]],
     ['What if I need it for longer?', [
       'Message the owner before your return date, so you do not pay a late fee. The owner can press "Give More Time" on the booking, which moves your return date at no charge.',
@@ -70,8 +75,12 @@ const topics = (fee) => [
       'If it is still missing after 3 days, report it as late and press "Report Damage" too, to claim up to your damage limit. If you think it was stolen, tell the police as well.',
     ]],
     ['What if my gear comes back damaged?', [
-      'Press "Report Damage" on the booking within 14 days of the return date. We review each report and hear from both sides. If we approve it, we charge the renter\'s card, up to the damage limit you set.',
-      'Take photos before pickup and after return. They make this much easier.',
+      'Press "Report Damage" on the booking within 14 days of the return date, and add photos of the damage. The renter has 2 days to give their side, and we compare the photos from before and after. If we approve it, we charge the renter\'s card, up to the damage limit you set.',
+      WEAR_RULE,
+    ]],
+    ['Why do I have to take photos?', [
+      'They protect you. You add photos of the gear before it leaves, or you cannot mark it as picked up. Add photos again when it comes back. Without both, you cannot claim damage.',
+      'Each photo is stamped with the time. You and the renter both see it, and nobody can change or delete it.',
     ]],
     ['How should I choose a damage limit?', [
       'It is the most a renter can be charged if your item is damaged, lost or not returned. Think of what it would cost to repair or replace. Renters do not pay it up front. If you set it to 0, you cannot claim damage through the site.',
@@ -92,7 +101,7 @@ const topics = (fee) => [
       'No. Check whether your own home, renters or travel insurance covers rented gear.',
     ]],
     ['What should I check at pickup?', [
-      'Look the gear over together, try anything with brakes, straps or a motor, and take photos. Ask the owner to show you how it works. If something looks unsafe, do not use it, and report the problem.',
+      'Look the gear over together, try anything with brakes, straps or a motor, and add photos to the booking under My Bookings. Ask the owner to show you how it works. If something looks unsafe, do not use it, and report the problem.',
     ]],
   ]],
   ['Your account', [

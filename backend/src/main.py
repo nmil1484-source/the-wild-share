@@ -22,6 +22,7 @@ from src.models.message import Message
 from src.models.identity_verification import IdentityVerification
 from src.models.review import Review
 from src.models.renter_review import RenterReview
+from src.models.condition_photo import ConditionPhoto
 from src.models.boost_purchase import BoostPurchase
 
 from src.routes.auth import auth_bp

@@ -71,10 +71,10 @@ def check(data):
     return kind
 
 
-def save(data, user_id):
-    """Keep a photo and return its address"""
+def save(data, owner):
+    """Keep a photo and return its address. `owner` starts its name: the id of whoever may drop it later."""
     kind = check(data)
-    name = f'{user_id}_{uuid.uuid4().hex}.{kind}'
+    name = f'{owner}_{uuid.uuid4().hex}.{kind}'
     if bucket():
         s3().put_object(Bucket=bucket(), Key=key(name), Body=data, ContentType=TYPES[kind])
     else:

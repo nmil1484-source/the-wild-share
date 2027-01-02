@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label.jsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { Shield } from 'lucide-react'
+import { ConditionPhotos } from './ConditionPhotos'
 import { adminAPI } from '../lib/api'
 import { BOOKING_STATUS, dateRange, errorText, money } from '../lib/bookings'
 import { categoryName } from '../lib/categories'
@@ -113,6 +114,8 @@ function Reports({ act, version }) {
   )
 }
 
+const waitsForAnswer = (booking) => ['damage', 'late'].some((kind) => booking[`${kind}_status`] === 'requested' && !booking[`${kind}_can_be_charged`])
+
 function Bookings({ act, version, decisionsOnly }) {
   const list = useRows('bookings', 'bookings', decisionsOnly ? { status: 'decision' } : {}, version)
   return (
@@ -130,19 +133,23 @@ function Bookings({ act, version, decisionsOnly }) {
             <Muted>Renter: {booking.renter?.email}. Owner: {booking.owner?.email}.</Muted>
             {booking.problem_status === 'open' && <p className="break-words">Renter problem: {booking.problem_note}</p>}
             {booking.damage_status === 'requested' && <p className="break-words">Damage, {money(booking.damage_amount)}: {booking.damage_note}</p>}
+            {booking.damage_status && booking.damage_answer && <p className="break-words">Renter says: {booking.damage_answer}</p>}
             {booking.late_status === 'requested' && <p className="break-words">Late return, {booking.late_days} x {money(booking.late_daily_fee)} = {money(booking.late_amount)}: {booking.late_note}</p>}
+            {booking.late_status && booking.late_answer && <p className="break-words">Renter says: {booking.late_answer}</p>}
+            {waitsForAnswer(booking) && <p className="text-amber-700">The renter has 2 days to answer. You can approve after that, or reject now.</p>}
+            <ConditionPhotos booking={booking} />
           </div>
           <Actions>
             {booking.problem_status === 'open' && <Button size="sm" onClick={() => act.refund(booking)}>Decide Refund</Button>}
             {booking.damage_status === 'requested' && (
               <>
-                <Button size="sm" onClick={() => act.damage(booking, true)}>Approve Charge</Button>
+                <Button size="sm" disabled={!booking.damage_can_be_charged} onClick={() => act.damage(booking, true)}>Approve Charge</Button>
                 <Button size="sm" variant="outline" onClick={() => act.damage(booking, false)}>Reject</Button>
               </>
             )}
             {booking.late_status === 'requested' && (
               <>
-                <Button size="sm" onClick={() => act.late(booking, true)}>Approve Late Fee</Button>
+                <Button size="sm" disabled={!booking.late_can_be_charged} onClick={() => act.late(booking, true)}>Approve Late Fee</Button>
                 <Button size="sm" variant="outline" onClick={() => act.late(booking, false)}>Reject Late Fee</Button>
               </>
             )}

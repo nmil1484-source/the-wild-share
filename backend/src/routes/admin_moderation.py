@@ -306,6 +306,8 @@ def decide_charge(booking_id, kind):
     approve = request.get_json().get('approve')
     if approve not in (True, False):
         return jsonify({'error': 'Choose approve or reject'}), 400
+    if approve and not booking.can_be_charged(kind):
+        return jsonify({'error': f'The renter has {booking.ANSWER_DAYS} days to answer. Decide once they have, or when the time is up.'}), 400
     if approve:
         try:
             money.charge_later(booking, kind)

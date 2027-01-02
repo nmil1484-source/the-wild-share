@@ -50,7 +50,8 @@ export const TermsOfServiceView = ({ setCurrentView }) => (
 
       <div>
         <h2 className="text-2xl font-bold text-emerald-700 border-b border-slate-300 pb-2 mb-3">7. Damage to Equipment</h2>
-        <p>Renters are responsible for returning the equipment in the same condition it was received, normal wear and tear excepted. Renters are liable for any damage to or loss of the equipment during the rental period. The renter's saved card may be charged up to the listing's damage limit for the cost of repairs or replacement. If the cost is higher than the limit, the renter is responsible for the remaining amount.</p>
+        <p>Renters are responsible for returning the equipment in the same condition it was received, normal wear and tear excepted. Normal wear includes light scratches, scuffs, fading, dirt that washes off, and worn tread or grip. Renters are liable for any damage to or loss of the equipment during the rental period. The renter's saved card may be charged up to the listing's damage limit for the cost of repairs or replacement. The charge is never more than the cost of repair or what the equipment was worth used. If the cost is higher than the limit, the renter is responsible for the remaining amount.</p>
+        <p className="mt-3">Owners must add photos of the equipment before it leaves, and photos of the damage before reporting it, unless it was never returned. Renters may add their own at pickup and return. Both people can see the photos, and neither can change or delete them. After a damage or late report, the renter has 2 days to give their side before we approve a charge. We keep the photos with the record of the rental.</p>
       </div>
 
       <div>

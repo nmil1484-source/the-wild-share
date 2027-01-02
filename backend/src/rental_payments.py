@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 import stripe
 
 from src.models.user import db
+from src.models.booking import Booking
 from src.models.payment import Payment
 from src.site_time import today
 
@@ -27,7 +28,7 @@ HOLD_DAYS = 6
 UNPAID_DAYS = 1
 DAMAGE_REPORT_DAYS = 14
 LATE_FEE_RATE = 1.5  # times the daily price, for each day after the return date
-LATE_DAYS_MAX = 3  # then the gear counts as not returned, and the damage limit applies
+LATE_DAYS_MAX = Booking.LATE_DAYS_MAX
 
 
 def late_daily_fee(daily_price):

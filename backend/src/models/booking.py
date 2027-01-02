@@ -4,6 +4,9 @@ from sqlalchemy.ext.hybrid import hybrid_property
 from src.site_time import today
 
 class Booking(db.Model):
+    LATE_DAYS_MAX = 3  # then the gear counts as not returned, and the damage limit applies
+    ANSWER_DAYS = 2  # to give their side of a damage or late report
+    
     id = db.Column(db.Integer, primary_key=True)
     equipment_id = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=False)
     renter_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -30,6 +33,10 @@ class Booking(db.Model):
     damage_note = db.Column(db.Text)
     damage_status = db.Column(db.String(20))  # requested, charged, rejected
     damage_intent_id = db.Column(db.String(255))
+    damage_reported_at = db.Column(db.DateTime)
+    damage_answer = db.Column(db.Text)  # The renter's side
+    late_reported_at = db.Column(db.DateTime)
+    late_answer = db.Column(db.Text)
     extended_to = db.Column(db.Date)  # A later return date that the owner agreed to
     late_daily_fee = db.Column(db.Float)  # Shown to the renter when they booked. Empty on bookings from before late fees
     late_days = db.Column(db.Integer)
@@ -94,6 +101,13 @@ class Booking(db.Model):
             'damage_status': self.damage_status,
             'damage_amount': self.damage_amount,
             'damage_note': self.damage_note,
+            'renter_photo_stage': self.renter_photo_stage,
+            'is_missing': self.is_missing,
+            'damage_answer': self.damage_answer,
+            'late_answer': self.late_answer,
+            'damage_can_be_charged': self.can_be_charged('damage'),
+            'late_can_be_charged': self.can_be_charged('late'),
+            'condition_photos': [photo.to_dict() for photo in self.condition_photos],
             'extended_to': self.extended_to.isoformat() if self.extended_to else None,
             'due_back': self.due_back.isoformat(),
             'late_daily_fee': self.late_daily_fee,
@@ -122,6 +136,29 @@ class Booking(db.Model):
     @classmethod
     def _due_back_in_sql(cls):
         return db.func.coalesce(cls.extended_to, cls.end_date)
+
+    @property
+    def is_missing(self):
+        return self.status == 'active' and today() >= self.due_back + timedelta(days=self.LATE_DAYS_MAX)
+
+    @property
+    def renter_photo_stage(self):
+        """Which photos to ask the renter for now: pickup, return or None"""
+        if self.status == 'confirmed':
+            return 'pickup' if today() >= self.start_date - timedelta(days=1) else None
+        if self.status == 'active':
+            return 'return' if today() >= self.due_back else 'pickup'
+        return 'return' if self.status == 'completed' and today() <= self.due_back + timedelta(days=14) else None
+
+    def has_owner_photos(self, stage):
+        return any(photo.stage == stage and photo.user_id != self.renter_id for photo in self.condition_photos)
+
+    def can_be_charged(self, kind):
+        """An open damage or late report, once the renter answered it or had two days to"""
+        if getattr(self, f'{kind}_status') != 'requested':
+            return False
+        reported = getattr(self, f'{kind}_reported_at')
+        return bool(getattr(self, f'{kind}_answer')) or not reported or datetime.utcnow() >= reported + timedelta(days=self.ANSWER_DAYS)
 
     @property
     def is_paid_and_over(self):

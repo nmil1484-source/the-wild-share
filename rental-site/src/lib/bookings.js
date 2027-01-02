@@ -44,3 +44,8 @@ export const feeText = (fee) => (fee === null ? 'our small service fee' : `our $
 // Same rule as LATE_FEE_RATE and LATE_DAYS_MAX on the server
 export const lateFeeText = (fee) =>
   `If the item comes back after the return date, the late fee is ${money(fee)} for each day, for up to 3 days. Owners can agree to a later date. We check every late report before charging it.`
+
+// What a damage report can and can't be for
+export const WEAR_RULE = 'Normal wear is free: light scratches, scuffs, fading, dirt that washes off, and worn tread or grip. '
+  + 'Damage means cracks, tears, bends, missing parts, or something that no longer works. '
+  + 'The most you can claim is the repair cost, or what the item was worth used, never the price of a new one.'
