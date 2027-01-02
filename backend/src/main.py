@@ -3,12 +3,14 @@ import sys
 # DON'T CHANGE THIS !!!
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
+from sqlalchemy import text
 from flask import Flask, send_from_directory, jsonify, request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
+from contextlib import contextmanager
 from datetime import timedelta
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -116,8 +118,22 @@ else:
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db.init_app(app)
 
+@contextmanager
+def one_at_a_time():
+    """The server starts as several processes, and only one may set up the database at a time"""
+    if db.engine.dialect.name != 'postgresql':
+        yield
+        return
+    with db.engine.connect() as connection:
+        connection.execute(text('SELECT pg_advisory_lock(4711)'))
+        try:
+            yield
+        finally:
+            connection.execute(text('SELECT pg_advisory_unlock(4711)'))
+
+
 # Create database tables
-with app.app_context():
+with app.app_context(), one_at_a_time():
     try:
         db.create_all()
         print("Database tables ready!")
