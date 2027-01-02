@@ -80,6 +80,23 @@ BOOKING_EMAILS = {
     'return_soon_renter': (
         'renter', 'Your Return Is Coming Up',
         'This rental is about to end. Agree on a time with the owner, and bring the gear back clean and complete.'),
+    'extended': ('renter', 'You Have More Time', 'The owner agreed to a later return date. There is no charge for the extra time.'),
+    'overdue_owner': (
+        'owner', 'Your Gear Was Due Back',
+        'If you have it, press "Mark as Returned" under My Equipment. If not, message the renter. You can ask for the late fee there too.'),
+    'overdue_renter': (
+        'renter', 'Your Return Is Late',
+        'Please bring the gear back today, and tell the owner when to expect you. The late fee below applies to each day after the return '
+        'date, for up to 3 days. After that the gear counts as not returned, and your card can also be charged up to the damage limit. '
+        'If you already returned it, ask the owner to mark it as returned.'),
+    'late_reported': (
+        'renter', 'The Owner Reported a Late Return',
+        'You have not been charged. We review every report first. Reply to our support address with your side of the story.'),
+    'late_reported_admin': ('admin', 'Late Return Reported', 'An owner asked for a late fee. Open the admin bookings page to decide.'),
+    'late_charged': ('renter', 'Late Fee', 'We reviewed the report and charged your saved card for the amount below.'),
+    'late_charged_owner': ('owner', 'Late Fee Approved', 'We charged the renter and sent you your share.'),
+    'late_rejected': ('renter', 'Late Return Report Closed', 'We reviewed the report. You were not charged.'),
+    'late_rejected_owner': ('owner', 'Late Return Report Closed', 'We reviewed your report and did not approve the late fee.'),
     'owner_paid': ('owner', 'Your Payout Is on Its Way', 'We sent your payout to your Stripe account.'),
     'problem_reported': (
         'owner', 'The Renter Reported a Problem',
@@ -99,11 +116,21 @@ BOOKING_EMAILS = {
 
 
 def booking_email_details(booking, event, recipient):
+    from src.rental_payments import late_payout
     dollars = '${:.2f}'.format
     info = booking.to_dict()
     details = [('Equipment', booking.equipment.name), ('Dates', f'{booking.start_date} to {booking.end_date}')]
+    if booking.extended_to:
+        details.append(('New return date', str(booking.extended_to)))
     if event.startswith('damage'):
         details += [('Damage', booking.damage_note), ('Amount', dollars(booking.damage_amount))]
+    elif event.startswith('late'):
+        details += [('Report', booking.late_note), ('Days late', str(booking.late_days)), ('Late fee', dollars(booking.late_amount))]
+        if recipient == 'owner' and event == 'late_charged_owner':
+            details.append((f'You receive (after the {booking.fee_percent:g}% service fee)', dollars(late_payout(booking))))
+    elif event.startswith('overdue'):
+        if booking.late_daily_fee:
+            details.append(('Late fee per day', dollars(booking.late_daily_fee)))
     else:
         details.append(('Rental price', dollars(booking.total_cost)))
         if booking.refund_amount:
@@ -112,7 +139,7 @@ def booking_email_details(booking, event, recipient):
             details.append((f'You receive (after the {booking.fee_percent:g}% service fee)', dollars(info['owner_payout'])))
     if event.startswith('problem'):
         details.append(('Problem', booking.problem_note))
-    if event == 'confirmed' or '_soon_' in event:
+    if event == 'confirmed' or '_soon_' in event or event.startswith('overdue'):
         role, other = ('Owner', info['owner']) if recipient == 'renter' else ('Renter', info['renter'])
         details += [(role, other['name']), ('Email', other.get('email')), ('Phone', other.get('phone'))]
         if recipient == 'renter':

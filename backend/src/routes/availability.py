@@ -25,9 +25,9 @@ def get_blocked_dates(equipment_id):
     for booking in Booking.query.filter(
         Booking.equipment_id == equipment_id,
         Booking.status.in_(BOOKED_STATUSES),
-        Booking.end_date >= today()
+        Booking.due_back >= today()
     ):
-        days = (booking.end_date - booking.start_date).days + 1
+        days = (booking.due_back - booking.start_date).days + 1
         booked.update(booking.start_date + timedelta(days=n) for n in range(days))
     blocked = {row.day for row in BlockedDay.query.filter(BlockedDay.equipment_id == equipment_id, BlockedDay.day >= today())}
     

@@ -1,5 +1,6 @@
 from src.models.user import db
-from datetime import datetime
+from datetime import datetime, timedelta
+from sqlalchemy.ext.hybrid import hybrid_property
 from src.site_time import today
 
 class Booking(db.Model):
@@ -29,6 +30,14 @@ class Booking(db.Model):
     damage_note = db.Column(db.Text)
     damage_status = db.Column(db.String(20))  # requested, charged, rejected
     damage_intent_id = db.Column(db.String(255))
+    extended_to = db.Column(db.Date)  # A later return date that the owner agreed to
+    late_daily_fee = db.Column(db.Float)  # Shown to the renter when they booked. Empty on bookings from before late fees
+    late_days = db.Column(db.Integer)
+    late_amount = db.Column(db.Float)
+    late_note = db.Column(db.Text)
+    late_status = db.Column(db.String(20))  # requested, charged, rejected
+    late_intent_id = db.Column(db.String(255))
+    overdue_reminded_at = db.Column(db.DateTime)
     pickup_reminded_at = db.Column(db.DateTime)
     return_reminded_at = db.Column(db.DateTime)
     
@@ -85,6 +94,14 @@ class Booking(db.Model):
             'damage_status': self.damage_status,
             'damage_amount': self.damage_amount,
             'damage_note': self.damage_note,
+            'extended_to': self.extended_to.isoformat() if self.extended_to else None,
+            'due_back': self.due_back.isoformat(),
+            'late_daily_fee': self.late_daily_fee,
+            'late_days': self.late_days,
+            'late_amount': self.late_amount,
+            'late_note': self.late_note,
+            'late_status': self.late_status,
+            'can_report_late': self.can_report_late,
             'status': self.status,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'equipment': self.equipment.to_dict() if self.equipment else None,
@@ -97,10 +114,25 @@ class Booking(db.Model):
             'renter_review': self.renter_review.to_dict() if self.renter_review else None
         }
 
+    @hybrid_property
+    def due_back(self):
+        return self.extended_to or self.end_date
+
+    @due_back.inplace.expression
+    @classmethod
+    def _due_back_in_sql(cls):
+        return db.func.coalesce(cls.extended_to, cls.end_date)
+
     @property
     def is_paid_and_over(self):
-        over = self.status == 'completed' or (self.status in ('confirmed', 'active') and self.end_date <= today())
+        over = self.status == 'completed' or (self.status in ('confirmed', 'active') and self.due_back <= today())
         return bool(self.paid_at) and over
+
+    @property
+    def can_report_late(self):
+        """The owner can ask for a late fee: the gear went out and was due back before today"""
+        return bool(self.status in ('active', 'completed') and self.late_daily_fee and not self.late_status
+                    and self.due_back < today() <= self.due_back + timedelta(days=14))
 
     @property
     def can_review(self):

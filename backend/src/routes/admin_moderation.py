@@ -69,7 +69,7 @@ def report_row(report):
     }
 
 
-NEEDS_DECISION = or_(Booking.problem_status == 'open', Booking.damage_status == 'requested')
+NEEDS_DECISION = or_(Booking.problem_status == 'open', Booking.damage_status == 'requested', Booking.late_status == 'requested')
 
 
 # ==================== OVERVIEW ====================
@@ -289,24 +289,34 @@ def resolve_problem(booking_id):
 @admin_mod_bp.route('/admin/bookings/<int:booking_id>/damage', methods=['POST'])
 @admin_required
 def resolve_damage(booking_id):
-    """Approve a damage report, which charges the renter's saved card and pays the owner, or reject it"""
+    return decide_charge(booking_id, 'damage')
+
+
+@admin_mod_bp.route('/admin/bookings/<int:booking_id>/late', methods=['POST'])
+@admin_required
+def resolve_late(booking_id):
+    return decide_charge(booking_id, 'late')
+
+
+def decide_charge(booking_id, kind):
+    """Approve a damage or late report, which charges the renter's saved card and pays the owner, or reject it"""
     booking = db.session.get(Booking, booking_id, with_for_update=True)
-    if not booking or booking.damage_status != 'requested':
-        return jsonify({'error': 'There is no open damage report on this booking'}), 400
+    if not booking or getattr(booking, f'{kind}_status') != 'requested':
+        return jsonify({'error': f'There is no open {kind} report on this booking'}), 400
     approve = request.get_json().get('approve')
     if approve not in (True, False):
         return jsonify({'error': 'Choose approve or reject'}), 400
     if approve:
         try:
-            money.charge_damage(booking)
+            money.charge_later(booking, kind)
         except (money.PaymentProblem, stripe.StripeError) as e:
             db.session.rollback()
             return jsonify({'error': f'{e} You can try again; nobody is charged twice.'}), 409
-    elif booking.damage_intent_id:
+    elif getattr(booking, f'{kind}_intent_id'):
         return jsonify({'error': 'A charge was already started. Approve again to finish it, or refund it in Stripe.'}), 409
     else:
-        booking.damage_status = 'rejected'
+        setattr(booking, f'{kind}_status', 'rejected')
     db.session.commit()
-    send_booking_email(booking, 'damage_charged' if approve else 'damage_rejected')
-    send_booking_email(booking, 'damage_charged_owner' if approve else 'damage_rejected_owner')
+    send_booking_email(booking, f'{kind}_charged' if approve else f'{kind}_rejected')
+    send_booking_email(booking, f'{kind}_charged_owner' if approve else f'{kind}_rejected_owner')
     return jsonify({'success': True, 'booking': booking.to_dict(show_contact=True)}), 200

@@ -27,11 +27,16 @@ const topics = (fee) => [
     ['What if the gear is broken or not as described?', [
       'Tell us the same day. Open My Bookings and press "Report a Problem". We hold the owner\'s money while we look into it, then decide on a refund. We pay the owner the day after pickup, so do not wait.',
     ]],
+    ['What if I bring it back late?', [
+      'You have until the end of the return day. After that, the late fee is one and a half times the daily price for each day, for up to 3 days. You see the amount before you send a request.',
+      'The owner has to report it, and we check each report before charging your card. After 3 days, unless the owner agreed to a later date, the gear counts as not returned, and your card can also be charged up to the damage limit.',
+    ]],
     ['Why can\'t I rent a more expensive item?', [
       'New renters can rent items up to $100 a day. The limit goes up as you complete rentals, and goes away once you verify your identity on your profile.',
     ]],
     ['What if I need it for longer?', [
-      'Message the owner before your return date. If the days are free, send a new request for them.',
+      'Message the owner before your return date, so you do not pay a late fee. The owner can press "Give More Time" on the booking, which moves your return date at no charge.',
+      'To pay for the extra days, send a new request for them instead. The owner still marks the first rental as returned, so it does not count as late.',
     ]],
   ]],
   ['Renting out your gear', [
@@ -53,10 +58,16 @@ const topics = (fee) => [
       'Yes. We email you and the renter the day before pickup, and again before the gear is due back.',
     ]],
     ['When do I get paid?', [
-      'We send your money to your Stripe account the day after pickup. Stripe then pays it into your bank account. If the renter reports a problem, we hold it until we have looked into it.',
+      'We charge the renter when you accept, and send your money to your Stripe account the day after pickup. Waiting a day gives the renter time to tell us if the gear was not as described.',
+      'Stripe then pays it into your bank account, which usually takes about 2 business days. Your first payout can take 1 to 2 weeks while Stripe sets you up.',
+      'If the renter reports a problem before you are paid, we hold the money until we have looked into it. If a renter cancels late and you keep part of the price, it arrives on the same schedule.',
     ]],
     ['How do I keep days free for myself?', [
       'Open the listing from My Equipment, choose the days on its calendar and press "Block Days". To stop all new requests for a while, pause the listing.',
+    ]],
+    ['What if my gear comes back late, or not at all?', [
+      'We email you and the renter the day after it was due. Message the renter first. When it is back, press "Report Late Return" on the booking within 14 days of the return date. If we approve it, the renter pays one and a half times your daily price for each late day, for up to 3 days, and you receive it minus the service fee.',
+      'If it is still missing after 3 days, report it as late and press "Report Damage" too, to claim up to your damage limit. If you think it was stolen, tell the police as well.',
     ]],
     ['What if my gear comes back damaged?', [
       'Press "Report Damage" on the booking within 14 days of the return date. We review each report and hear from both sides. If we approve it, we charge the renter\'s card, up to the damage limit you set.',

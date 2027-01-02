@@ -60,7 +60,7 @@ def overlapping(equipment_id, start, end, *conditions):
     return Booking.query.filter(
         Booking.equipment_id == equipment_id,
         Booking.start_date <= end,
-        Booking.end_date >= start,
+        Booking.due_back >= start,
         *conditions
     ).first()
 
@@ -80,7 +80,7 @@ def open_for(start, end):
     """is_open() and can_take_bookings() as conditions for a search"""
     return (
         ~Equipment.bookings.any(and_(
-            Booking.status.in_(BOOKED_STATUSES), Booking.start_date <= end, Booking.end_date >= start)),
+            Booking.status.in_(BOOKED_STATUSES), Booking.start_date <= end, Booking.due_back >= start)),
         ~Equipment.blocked_days.any(BlockedDay.day.between(start, end)),
         Equipment.owner.has(and_(User.stripe_account_id.isnot(None), User.stripe_onboarding_complete.is_(True)))
     )
@@ -128,6 +128,7 @@ def get_estimate(equipment_id):
         'total_days': days,
         'total_cost': total,
         'deposit_amount': equipment.security_deposit or 0,
+        'late_daily_fee': money.late_daily_fee(equipment.daily_price),
         'fee_percent': money.RENTAL_FEE_PERCENT,
         'owner_payout': money.payout_after_fee(total, money.RENTAL_FEE_PERCENT),
         'available': is_open(equipment_id, start, end)
@@ -191,6 +192,7 @@ def create_booking():
         daily_rate=equipment.daily_price,
         total_cost=rental_price(equipment, days),
         deposit_amount=equipment.security_deposit or 0,
+        late_daily_fee=money.late_daily_fee(equipment.daily_price),
         fee_percent=money.RENTAL_FEE_PERCENT,
         status='unpaid'
     )
@@ -408,7 +410,7 @@ def report_damage(booking_id):
         return jsonify({'error': 'Describe the damage'}), 400
     if booking.status not in ('active', 'completed'):
         return jsonify({'error': 'You can report damage once the renter has picked up the equipment'}), 400
-    if today() > booking.end_date + timedelta(days=money.DAMAGE_REPORT_DAYS):
+    if today() > booking.due_back + timedelta(days=money.DAMAGE_REPORT_DAYS):
         return jsonify({'error': f'Damage must be reported within {money.DAMAGE_REPORT_DAYS} days of the return date'}), 400
     if booking.damage_status:
         return jsonify({'error': 'You already reported damage on this rental'}), 400
@@ -420,3 +422,73 @@ def report_damage(booking_id):
     send_booking_email(booking, 'damage_reported')
     send_booking_email(booking, 'damage_reported_admin')
     return jsonify({'message': 'Damage reported', 'booking': booking.to_dict()}), 200
+
+
+@bookings_bp.route('/bookings/<int:booking_id>/extend', methods=['POST'])
+@jwt_required()
+def extend_booking(booking_id):
+    """An owner gives the renter until a later day, for free. Late fees count from that day."""
+    booking = db.session.get(Booking, booking_id, with_for_update=True)
+    if not booking or booking.equipment.owner_id != int(get_jwt_identity()):
+        return jsonify({'error': 'Booking not found'}), 404
+    if booking.status not in BOOKED_STATUSES or booking.late_status:
+        return jsonify({'error': 'The return date of this rental can no longer be changed'}), 400
+    try:
+        day = datetime.strptime(request.get_json()['return_date'], '%Y-%m-%d').date()
+    except (KeyError, TypeError, ValueError):
+        return jsonify({'error': 'Choose the new return date'}), 400
+    if day <= booking.due_back or day < today():
+        return jsonify({'error': 'Choose a day after the current return date, today or later'}), 400
+    if (day - booking.start_date).days > MAX_RENTAL_DAYS:
+        return jsonify({'error': f'Rentals can be at most {MAX_RENTAL_DAYS} days'}), 400
+    
+    db.session.get(Equipment, booking.equipment_id, with_for_update=True)
+    if overlapping(booking.equipment_id, booking.start_date, day, Booking.status.in_(BOOKED_STATUSES), Booking.id != booking.id):
+        return jsonify({'error': 'Another booking you accepted needs the gear by then'}), 400
+    
+    booking.extended_to = day
+    booking.return_reminded_at = booking.overdue_reminded_at = None
+    db.session.commit()
+    send_booking_email(booking, 'extended')
+    return jsonify({'message': 'Return date changed', 'booking': booking.to_dict()}), 200
+
+
+@bookings_bp.route('/bookings/<int:booking_id>/late', methods=['POST'])
+@jwt_required()
+def report_late(booking_id):
+    """An owner asks for the late fee: `returned_on`, or nothing if it is still not back after LATE_DAYS_MAX days"""
+    booking = db.session.get(Booking, booking_id, with_for_update=True)
+    if not booking or booking.equipment.owner_id != int(get_jwt_identity()):
+        return jsonify({'error': 'Booking not found'}), 404
+    
+    data = request.get_json()
+    if booking.status not in ('active', 'completed') or not booking.late_daily_fee:
+        return jsonify({'error': 'A late fee does not apply to this rental'}), 400
+    if booking.late_status:
+        return jsonify({'error': 'You already reported this rental as late'}), 400
+    if today() > booking.due_back + timedelta(days=money.DAMAGE_REPORT_DAYS):
+        return jsonify({'error': f'A late return must be reported within {money.DAMAGE_REPORT_DAYS} days of the return date'}), 400
+    
+    if data.get('returned_on'):
+        try:
+            returned = datetime.strptime(data['returned_on'], '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            return jsonify({'error': 'Choose the day it came back'}), 400
+        if not booking.due_back < returned <= today():
+            return jsonify({'error': 'Choose a day after the return date, up to today'}), 400
+        days = (returned - booking.due_back).days
+        what = f'It came back on {returned}.'
+    else:
+        days = (today() - booking.due_back).days
+        if days < money.LATE_DAYS_MAX:
+            return jsonify({'error': f'If it is still not back, you can report that {money.LATE_DAYS_MAX} days after the return date. Until then, message the renter.'}), 400
+        what = 'It has not come back.'
+    
+    booking.late_days = min(days, money.LATE_DAYS_MAX)
+    booking.late_amount = round(booking.late_days * booking.late_daily_fee, 2)
+    booking.late_note = f"{what} {str(data.get('note') or '').strip()[:2000]}".strip()
+    booking.late_status = 'requested'
+    db.session.commit()
+    send_booking_email(booking, 'late_reported')
+    send_booking_email(booking, 'late_reported_admin')
+    return jsonify({'message': 'Late return reported', 'booking': booking.to_dict()}), 200

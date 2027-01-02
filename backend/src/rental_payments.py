@@ -5,7 +5,8 @@ The money side of a rental. Stripe does the work; this decides how much and when
     accept    the held amount is charged, and the site keeps it
     day after pickup    the owner is paid, minus the service fee
     cancel    before acceptance the hold is released; afterwards refund_due() applies
-    damage    the deposit is never taken up front; an admin approves any charge to the saved card
+    damage    nothing is taken up front; an admin approves any charge to the saved card
+    late      a fee for each day after the return date, approved and charged like damage
 
 Callers lock the booking row first. Every call that moves money has an idempotency key, so
 repeating a step that was cut off never moves the money twice.
@@ -25,6 +26,12 @@ stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', 'sk_test_placeholder')
 HOLD_DAYS = 6
 UNPAID_DAYS = 1
 DAMAGE_REPORT_DAYS = 14
+LATE_FEE_RATE = 1.5  # times the daily price, for each day after the return date
+LATE_DAYS_MAX = 3  # then the gear counts as not returned, and the damage limit applies
+
+
+def late_daily_fee(daily_price):
+    return round(daily_price * LATE_FEE_RATE, 2)
 
 
 def read_fee_percent():
@@ -87,10 +94,6 @@ def start_hold(booking):
     intent = card_hold(booking)
     if intent and intent.status != 'canceled':
         return intent
-    options = {}
-    if booking.deposit_amount > 0:
-        # Save the card, so approved damage can be charged up to the deposit
-        options['setup_future_usage'] = 'off_session'
     intent = stripe.PaymentIntent.create(
         amount=to_cents(booking.total_cost),
         currency='usd',
@@ -99,7 +102,8 @@ def start_hold(booking):
         customer=customer_id(booking.renter),
         description=f'Rental #{booking.id}: {booking.equipment.name}',
         metadata={'booking_id': booking.id},
-        **options)
+        # Save the card, so approved damage and late fees can be charged
+        setup_future_usage='off_session')
     booking.payment_intent_id = intent.id
     return intent
 
@@ -187,35 +191,47 @@ def pay_owner(booking):
     record(booking, 'owner_payout', amount, transfer.id)
 
 
-# ---------- Damage ----------
+# ---------- Damage and late returns ----------
 
-def charge_damage(booking):
-    """Charge approved damage to the renter's saved card and send it to the owner"""
-    if not booking.damage_intent_id:
+def charge_later(booking, kind):
+    """
+    Charge an approved amount to the renter's saved card and send it to the owner.
+    
+    `kind` is 'damage', which goes to the owner in full, or 'late', which the service fee applies to.
+    It names the booking's columns: damage_amount, damage_status, damage_intent_id.
+    """
+    amount = getattr(booking, f'{kind}_amount')
+    title = {'damage': 'Damage on', 'late': 'Late return of'}[kind]
+    if not getattr(booking, f'{kind}_intent_id'):
         rental = card_hold(booking)
         intent = stripe.PaymentIntent.create(
-            amount=to_cents(booking.damage_amount), currency='usd', payment_method_types=['card'],
+            amount=to_cents(amount), currency='usd', payment_method_types=['card'],
             customer=booking.renter.stripe_customer_id, payment_method=rental.payment_method,
-            description=f'Damage on rental #{booking.id}: {booking.equipment.name}',
-            metadata={'booking_id': booking.id, 'damage': 'true'},
-            idempotency_key=f'damage-{booking.id}-{booking.payment_intent_id}')
+            description=f'{title} rental #{booking.id}: {booking.equipment.name}',
+            metadata={'booking_id': booking.id, kind: 'true'},
+            idempotency_key=f'{kind}-{booking.id}-{booking.payment_intent_id}')
         # Remember it before charging, so a second try picks up the same charge
-        booking.damage_intent_id = intent.id
+        setattr(booking, f'{kind}_intent_id', intent.id)
         db.session.commit()
-    intent = stripe.PaymentIntent.retrieve(booking.damage_intent_id)
+    intent = stripe.PaymentIntent.retrieve(getattr(booking, f'{kind}_intent_id'))
     if intent.status != 'succeeded':
         intent = stripe.PaymentIntent.confirm(intent.id, off_session=True)
     if intent.status != 'succeeded':
         raise PaymentProblem("The renter's bank did not approve the charge. Nothing was sent to the owner.")
-    transfer = send_to_owner(booking, booking.damage_amount, intent, f'damage-payout-{booking.id}-{intent.id}')
-    booking.damage_status = 'charged'
-    record(booking, 'damage_charge', booking.damage_amount, intent.id)
-    record(booking, 'damage_payout', booking.damage_amount, transfer.id)
+    payout = late_payout(booking) if kind == 'late' else amount
+    transfer = send_to_owner(booking, payout, intent, f'{kind}-payout-{booking.id}-{intent.id}')
+    setattr(booking, f'{kind}_status', 'charged')
+    record(booking, f'{kind}_charge', amount, intent.id)
+    record(booking, f'{kind}_payout', payout, transfer.id)
+
+
+def late_payout(booking):
+    return payout_after_fee(booking.late_amount, booking.fee_percent or 0)
 
 
 # ---------- What blocks deleting a person or listing ----------
 
 def has_unfinished_money(booking):
-    if booking.status in ('unpaid', 'pending', 'confirmed', 'active') or booking.damage_status == 'requested':
+    if booking.status in ('unpaid', 'pending', 'confirmed', 'active') or 'requested' in (booking.damage_status, booking.late_status):
         return True
     return bool(booking.paid_at and not booking.owner_paid_at and owner_payout(booking) > 0)

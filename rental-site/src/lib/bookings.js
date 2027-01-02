@@ -40,3 +40,7 @@ export function useRentalFee() {
 }
 
 export const feeText = (fee) => (fee === null ? 'our small service fee' : `our ${fee}% service fee`)
+
+// Same rule as LATE_FEE_RATE and LATE_DAYS_MAX on the server
+export const lateFeeText = (fee) =>
+  `If the item comes back after the return date, the late fee is ${money(fee)} for each day, for up to 3 days. Owners can agree to a later date. We check every late report before charging it.`

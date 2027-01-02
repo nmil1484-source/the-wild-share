@@ -940,6 +940,11 @@ function App() {
                               <strong>Damage limit:</strong> up to {money(booking.deposit_amount)}, charged only for approved damage
                             </p>
                           )}
+                          {booking.late_daily_fee > 0 && ['confirmed', 'active'].includes(booking.status) && (
+                            <p className="text-sm">
+                              <strong>Due back:</strong> by the end of {booking.due_back}{booking.extended_to && ' (the owner gave you more time)'}. After that, {money(booking.late_daily_fee)} for each late day.
+                            </p>
+                          )}
                           {booking.owner?.email && (
                             <p className="text-sm">
                               <strong>Owner:</strong> {booking.owner.name}, {contactLine(booking.owner)}
@@ -962,6 +967,11 @@ function App() {
                           {booking.damage_status && booking.damage_status !== 'rejected' && (
                             <p className="text-sm">
                               <strong>Damage report:</strong> {money(booking.damage_amount)}, {booking.damage_status === 'charged' ? 'charged to your card' : 'under review, not charged'}. {booking.damage_note}
+                            </p>
+                          )}
+                          {booking.late_status && booking.late_status !== 'rejected' && (
+                            <p className="text-sm">
+                              <strong>Late return:</strong> {money(booking.late_amount)}, {booking.late_status === 'charged' ? 'charged to your card' : 'under review, not charged'}. {booking.late_note}
                             </p>
                           )}
                           {booking.renter_review && (
@@ -1532,7 +1542,11 @@ function App() {
                 <CardContent className="space-y-3">
                   <div>
                     <h4 className="font-semibold">On-Time Returns</h4>
-                    <p className="text-muted-foreground">Equipment must be returned on time and in the same condition as received. Late returns may incur additional fees.</p>
+                    <p className="text-muted-foreground">Equipment must be returned by the end of the return date and in the same condition as received, normal wear and tear excepted. The late fee is one and a half times the daily price for each day after that, for up to 3 days, unless the owner has agreed to a later return date on The Wild Share. The amount is shown before a request is sent.</p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold">Late or Missing Equipment</h4>
+                    <p className="text-muted-foreground">Owners can report a late return within 14 days of the return date. The Wild Share reviews each report before charging the saved card, and pays the fee to the owner minus the service fee. After 3 days the equipment counts as not returned, and the card can also be charged up to the damage limit.</p>
                   </div>
                   <div>
                     <h4 className="font-semibold">Inspection</h4>

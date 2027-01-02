@@ -125,11 +125,12 @@ function Bookings({ act, version, decisionsOnly }) {
               <Badge className={BOOKING_STATUS[booking.status]?.color}>{BOOKING_STATUS[booking.status]?.label || booking.status}</Badge>
             </p>
             <Muted>
-              {dateRange(booking.start_date, booking.end_date)}, {money(booking.total_cost)}{booking.refund_amount > 0 && `, ${money(booking.refund_amount)} refunded`}
+              {dateRange(booking.start_date, booking.end_date)}{booking.extended_to && ` (extended to ${booking.extended_to})`}, {money(booking.total_cost)}{booking.refund_amount > 0 && `, ${money(booking.refund_amount)} refunded`}
             </Muted>
             <Muted>Renter: {booking.renter?.email}. Owner: {booking.owner?.email}.</Muted>
             {booking.problem_status === 'open' && <p className="break-words">Renter problem: {booking.problem_note}</p>}
             {booking.damage_status === 'requested' && <p className="break-words">Damage, {money(booking.damage_amount)}: {booking.damage_note}</p>}
+            {booking.late_status === 'requested' && <p className="break-words">Late return, {booking.late_days} x {money(booking.late_daily_fee)} = {money(booking.late_amount)}: {booking.late_note}</p>}
           </div>
           <Actions>
             {booking.problem_status === 'open' && <Button size="sm" onClick={() => act.refund(booking)}>Decide Refund</Button>}
@@ -137,6 +138,12 @@ function Bookings({ act, version, decisionsOnly }) {
               <>
                 <Button size="sm" onClick={() => act.damage(booking, true)}>Approve Charge</Button>
                 <Button size="sm" variant="outline" onClick={() => act.damage(booking, false)}>Reject</Button>
+              </>
+            )}
+            {booking.late_status === 'requested' && (
+              <>
+                <Button size="sm" onClick={() => act.late(booking, true)}>Approve Late Fee</Button>
+                <Button size="sm" variant="outline" onClick={() => act.late(booking, false)}>Reject Late Fee</Button>
               </>
             )}
           </Actions>
@@ -328,6 +335,13 @@ export default function AdminDashboard({ user, onExit, onLogout }) {
       title: 'Reject Damage Report', description: 'The renter will not be charged.',
       button: 'Reject Report', run: () => adminAPI.resolveDamage(booking.id, false)
     }),
+    late: (booking, approve) => setAction(approve ? {
+      title: 'Approve Late Fee', description: `This charges the renter's saved card ${money(booking.late_amount)} and sends it to the owner, minus the service fee.`,
+      button: 'Charge Renter', run: () => adminAPI.resolveLate(booking.id, true)
+    } : {
+      title: 'Reject Late Report', description: 'The renter will not be charged.',
+      button: 'Reject Report', run: () => adminAPI.resolveLate(booking.id, false)
+    }),
   }
 
   const waiting = stats ? stats.open_reports + stats.open_decisions : 0
@@ -381,7 +395,7 @@ export default function AdminDashboard({ user, onExit, onLogout }) {
               <CardContent><Reports act={act} version={version} /></CardContent>
             </Card>
             <Card>
-              <CardHeader><CardTitle>Money Decisions</CardTitle><CardDescription>Problems renters reported, and damage owners reported.</CardDescription></CardHeader>
+              <CardHeader><CardTitle>Money Decisions</CardTitle><CardDescription>Problems renters reported, and damage and late returns owners reported.</CardDescription></CardHeader>
               <CardContent><Bookings act={act} version={version} decisionsOnly /></CardContent>
             </Card>
           </TabsContent>

@@ -59,6 +59,8 @@ export const bookingsAPI = {
   getRentalFee: () => api.get('/rental-fee'),
   pay: (id) => api.post(`/bookings/${id}/payment`),
   reportProblem: (id, data) => api.post(`/bookings/${id}/problem`, data),
+  extend: (id, returnDate) => api.post(`/bookings/${id}/extend`, { return_date: returnDate }),
+  reportLate: (id, data) => api.post(`/bookings/${id}/late`, data),
   reportDamage: (id, data) => api.post(`/bookings/${id}/damage`, data),
   updateStatus: (id, status) => api.put(`/bookings/${id}/status`, { status }),
 };
@@ -132,6 +134,7 @@ export const adminAPI = {
   unban: (id) => api.post(`/admin/users/${id}/unban`),
   deleteUser: (id) => api.delete(`/admin/users/${id}`),
   resolveProblem: (bookingId, amount) => api.post(`/admin/bookings/${bookingId}/problem`, { refund_amount: amount }),
+  resolveLate: (bookingId, approve) => api.post(`/admin/bookings/${bookingId}/late`, { approve }),
   resolveDamage: (bookingId, approve) => api.post(`/admin/bookings/${bookingId}/damage`, { approve }),
 };
 
